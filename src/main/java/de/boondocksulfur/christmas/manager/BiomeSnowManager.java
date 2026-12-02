@@ -587,7 +587,7 @@ public class BiomeSnowManager {
                                 chunk = finalWorld.getChunkAt(chunkX, chunkZ);
                                 if (snapshot != null) {
                                     restoreChunkBiomes3D(finalWorld, chunk, snapshot);
-                                    removeWinterBlocks3D(finalWorld, chunk, snapshot);
+                                    removeWinterBlocks3D(database, finalWorld, chunk, snapshot);
                                     cleanNeighbourBorders(database, finalWorld, chunkX, chunkZ, restoreSet, snapshot);
                                 }
                                 removeFormedBlocks(database, finalWorld, chunk, snapshot);
@@ -718,6 +718,15 @@ public class BiomeSnowManager {
      * the chunk's thread.
      */
     public void removeWinterBlocks3D(World world, Chunk chunk, BiomeSnapshotDatabase.BiomeSnapshot3D snapshot) {
+        removeWinterBlocks3D(db, world, chunk, snapshot);
+    }
+
+    /**
+     * Like {@link #removeWinterBlocks3D(World, Chunk, BiomeSnapshotDatabase.BiomeSnapshot3D)}, reading
+     * placements and border masks from {@code database} (the restore passes the one it works on).
+     */
+    private void removeWinterBlocks3D(BiomeSnapshotDatabase database, World world, Chunk chunk,
+                                      BiomeSnapshotDatabase.BiomeSnapshot3D snapshot) {
         boolean removeSnow = plugin.getConfig().getBoolean("biome.restore.removeSnowLayers", true);
         boolean removeIce = plugin.getConfig().getBoolean("biome.restore.removeIce", true);
         if (!removeSnow && !removeIce) return;
@@ -731,10 +740,10 @@ public class BiomeSnowManager {
         int maxY = snapshot.getYEnd() + CLEANUP_MARGIN;
         int[] removed = new int[2];
         // Columns where players placed snow/ice during the event
-        byte[] placed = placedMask(db, world, chunk.getX(), chunk.getZ());
+        byte[] placed = placedMask(database, world, chunk.getX(), chunk.getZ());
         // Border masks are taken when the first neighbour converts, i.e. earlier than the
         // chunk's own snapshot: a column only counts as snowy/icy before the event if both agree
-        byte[][] earlier = borderMasks(db, world, chunk.getX(), chunk.getZ());
+        byte[][] earlier = borderMasks(database, world, chunk.getX(), chunk.getZ());
         BiomeSnapshotDatabase.BiomeSnapshot3D placedView = placed == null ? null
                 : new BiomeSnapshotDatabase.BiomeSnapshot3D(snapshot.biomes, snapshot.yStart, snapshot.yStep, placed, placed);
 
@@ -1573,16 +1582,31 @@ public class BiomeSnowManager {
                     }
                 });
 
-                if (w.isChunkLoaded(chunkX, chunkZ)) {
-                    convertOnOwner.run();
-                } else {
-                    // Ungenerated chunks complete with null and are skipped
-                    loading.incrementAndGet();
-                    w.getChunkAtAsync(chunkX, chunkZ, false).whenComplete((chunk, loadError) -> {
-                        loading.decrementAndGet();
-                        if (chunk == null) chunkFinished.run();
-                        else convertOnOwner.run();
-                    });
+                // Every chunk must reach chunkFinished exactly once, also when scheduling fails;
+                // otherwise the run never completes and blocks the next convert-all
+                boolean counted = false;
+                try {
+                    if (w.isChunkLoaded(chunkX, chunkZ)) {
+                        convertOnOwner.run();
+                    } else {
+                        // Ungenerated chunks complete with null and are skipped
+                        loading.incrementAndGet();
+                        counted = true;
+                        w.getChunkAtAsync(chunkX, chunkZ, false).whenComplete((chunk, loadError) -> {
+                            loading.decrementAndGet();
+                            try {
+                                if (chunk == null) chunkFinished.run();
+                                else convertOnOwner.run();
+                            } catch (RuntimeException schedulingError) {
+                                lang.logWarning("log.biome.chunk-error", chunkX, chunkZ, schedulingError.getMessage());
+                                chunkFinished.run();
+                            }
+                        });
+                    }
+                } catch (RuntimeException schedulingError) {
+                    if (counted) loading.decrementAndGet();
+                    lang.logWarning("log.biome.chunk-error", chunkX, chunkZ, schedulingError.getMessage());
+                    chunkFinished.run();
                 }
             }
         }, 1L, 1L);
@@ -2038,14 +2062,22 @@ public class BiomeSnowManager {
 
                 // Mark synchronously BEFORE the region tasks start, otherwise the bubble
                 // timer could overwrite the manual change
-                manualChunks.add(new ChunkKey(w.getName(), chunkX, chunkZ));
+                final ChunkKey key = new ChunkKey(w.getName(), chunkX, chunkZ);
+                manualChunks.add(key);
 
                 scheduler.runAtLocation(FoliaSchedulerHelper.chunkCenter(w, chunkX, chunkZ), () -> {
                     if (!isConversionAllowed()) return;
-                    if (!w.isChunkLoaded(chunkX, chunkZ)) return;
+                    // Not set here: hand the chunk back to the bubble instead of leaving a permanent gap
+                    if (!w.isChunkLoaded(chunkX, chunkZ)) {
+                        manualChunks.remove(key);
+                        return;
+                    }
                     Chunk chunk = w.getChunkAt(chunkX, chunkZ);
                     int[] layout = snapshotIfAbsent(w, chunk);
-                    if (layout == null) return;
+                    if (layout == null) {
+                        manualChunks.remove(key);
+                        return;
+                    }
                     int[] range = applicableRange(w, layout);
                     if (range != null && applyUniformBiomeColumn(w, chunk, target, layout, range, true)) {
                         refreshChunkSafe(w, chunk);

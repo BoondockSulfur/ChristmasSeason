@@ -30,6 +30,12 @@ public class XmasGiftCommand implements CommandExecutor {
             return true;
         }
 
+        // Gift chests are only adopted and cleaned up in snow worlds
+        if (!plugin.isSnowWorld(p.getWorld())) {
+            lang.send(sender, "command.biome.convert-all.not-snow-world");
+            return true;
+        }
+
         Location loc = p.getLocation();
         // Block operations must run on the region owning the location (Folia)
         plugin.getFoliaScheduler().runAtLocation(loc, () -> {

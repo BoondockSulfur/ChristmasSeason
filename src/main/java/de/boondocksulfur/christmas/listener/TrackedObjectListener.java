@@ -45,6 +45,8 @@ public class TrackedObjectListener implements Listener {
         // A freshly generated chunk cannot contain gifts. Independent of gifts.enabled: adoption
         // only restores the lifetime of existing chests, removal must always happen
         if (e.isNewChunk()) return;
+        // Gifts only exist in snow worlds (spawns and /xmasgift); other worlds skip the block entity scan
+        if (!plugin.isSnowWorld(e.getWorld())) return;
         if (plugin.isActive()) {
             plugin.getGiftManager().adoptInChunk(e.getChunk());
         } else {

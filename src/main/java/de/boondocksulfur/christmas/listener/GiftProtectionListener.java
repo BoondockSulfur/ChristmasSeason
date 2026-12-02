@@ -8,6 +8,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.InventoryHolder;
 import de.boondocksulfur.christmas.ChristmasSeason;
 
@@ -28,13 +29,14 @@ public class GiftProtectionListener implements Listener {
         return plugin.getConfig().getBoolean("gifts.protectChests", true);
     }
 
+    /** Holders must come without a block state snapshot ({@code getHolder(false)}): this runs for every hopper move. */
     private boolean isGiftHolder(InventoryHolder holder) {
         if (holder instanceof Chest chest) {
             return plugin.getGiftManager().isGiftChest(chest.getLocation());
         }
-        // Gift chests are never placed next to another chest, but check both halves anyway
+        // A player may place a chest next to a gift chest, so check both halves
         if (holder instanceof DoubleChest dc) {
-            return isGiftHolder(dc.getLeftSide()) || isGiftHolder(dc.getRightSide());
+            return isGiftHolder(dc.getLeftSide(false)) || isGiftHolder(dc.getRightSide(false));
         }
         return false;
     }
@@ -42,8 +44,10 @@ public class GiftProtectionListener implements Listener {
     /** Hoppers, hopper minecarts etc. must not empty gift chests. */
     @EventHandler(ignoreCancelled = true)
     public void onInventoryMove(InventoryMoveItemEvent e) {
-        if (!protectionEnabled()) return;
-        if (isGiftHolder(e.getSource().getHolder())) {
+        // Cheap checks first: this event fires for every hopper transfer on the server
+        if (e.getSource().getType() != InventoryType.CHEST) return;
+        if (plugin.getGiftManager().getTrackedCount() == 0 || !protectionEnabled()) return;
+        if (isGiftHolder(e.getSource().getHolder(false))) {
             e.setCancelled(true);
         }
     }

@@ -160,7 +160,11 @@ public class AdventManager {
         Bukkit.getPluginManager().callEvent(event);
         if (event.isCancelled()) return;
 
-        mine.add(day);
+        // Atomic claim: a listener of the event above must not open the door twice
+        if (!mine.add(day)) {
+            lang.send(player, "advent.already-claimed", day);
+            return;
+        }
         int finalDay = day;
         plugin.getFoliaScheduler().runAsync(this::save);
 

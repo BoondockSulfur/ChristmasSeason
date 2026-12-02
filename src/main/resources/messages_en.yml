@@ -170,7 +170,7 @@ command:
 # Commands - /xmasgift
 gift:
   spawned: "&aGift spawned!"
-  spawn-failed: "&cNo gift placed here &7(another chest is adjacent)."
+  spawn-failed: "&cNo gift placed here &7(spot not free or another chest is adjacent)."
   opened: "&a🎁 Merry Christmas! &7You have opened &e{0} &7gift(s) so far."
 
 # Entity and item names
@@ -380,7 +380,7 @@ log:
     error-compressing-3d: "Error compressing 3D biome data: {0}"
     invalid-3d-format: "Unknown snapshot format! Magic byte: {0}"
     unexpected-end-3d: "Unexpected end of 3D biome data!"
-    empty-3d-name: "Empty biome name @ layer={0}, x={1}, z={2} - using PLAINS"
+    empty-3d-name: "Empty biome name @ layer={0}, x={1}, z={2} - snapshot damaged, chunk is kept"
     corrupted-3d-name-too-long: "CORRUPTED DATABASE: biome name length {0} @ layer={1}, x={2}, z={3}"
     stream-misalignment-3d: "Stream misalignment detected! The database is corrupted."
     solution-clearsnap: "Solution: /xmas biome clearsnap and reload the chunks for a fresh snapshot"

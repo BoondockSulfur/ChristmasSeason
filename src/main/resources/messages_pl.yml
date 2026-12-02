@@ -170,7 +170,7 @@ command:
 # Komendy - /xmasgift
 gift:
   spawned: "&aPrezent postawiony!"
-  spawn-failed: "&cNie postawiono tu prezentu &7(obok stoi inna skrzynia)."
+  spawn-failed: "&cNie postawiono tu prezentu &7(miejsce zajęte lub obok stoi inna skrzynia)."
   opened: "&a🎁 Wesołych Świąt! &7Liczba otwartych przez ciebie prezentów: &e{0}&7."
 
 # Nazwy stworzeń i przedmiotów

@@ -127,7 +127,6 @@ public class GiftManager {
         return trackedGifts.size();
     }
 
-    /** @return {@code true} if a tracked gift chest stands at this position (used by the protection listener) */
     /** @return the closest tracked gift within {@code maxDistance} blocks in the same world, or {@code null} */
     public Location nearestGift(Location from, double maxDistance) {
         Location best = null;
@@ -143,6 +142,7 @@ public class GiftManager {
         return best == null ? null : best.clone();
     }
 
+    /** @return {@code true} if a tracked gift chest stands at this position (used by the protection listener) */
     public boolean isGiftChest(Location loc) {
         return loc != null && trackedGifts.contains(loc);
     }
@@ -291,6 +291,13 @@ public class GiftManager {
     public boolean spawnGift(World w, Location loc) {
         Block b = loc.getBlock();
 
+        // Only free spots (air or a snow layer): never replace a carpet, rail or plate of a player
+        Material current = b.getType();
+        if (!current.isAir() && current != Material.SNOW) {
+            plugin.debug("Gift spawn skipped: " + current + " at " + loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ());
+            return false;
+        }
+
         // Never merge with a player's chest into a double chest
         for (BlockFace face : new BlockFace[]{BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST}) {
             Material neighbour = b.getRelative(face).getType();
@@ -394,8 +401,9 @@ public class GiftManager {
         int deco = LootManager.randomInRange(plugin.getConfig().getString("gifts.contents.extraItems"), 1, 3);
         for (int i = 0; i < deco; i++) add(inv, loot, extra);
         int rares = 0;
-        if (!rare.isEmpty()) {
-            if (random.nextDouble() < plugin.getConfig().getDouble("gifts.contents.rareChance", 0.6)) rares = 1;
+        // The second rare item is a bonus on top of the first, never a replacement for it
+        if (!rare.isEmpty() && random.nextDouble() < plugin.getConfig().getDouble("gifts.contents.rareChance", 0.6)) {
+            rares = 1;
             if (random.nextDouble() < plugin.getConfig().getDouble("gifts.contents.secondRareChance", 0.25)) rares = 2;
         }
         for (int i = 0; i < rares; i++) add(inv, loot, rare);

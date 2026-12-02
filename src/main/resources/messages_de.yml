@@ -170,7 +170,7 @@ command:
 # Befehle - /xmasgift
 gift:
   spawned: "&aGeschenk gespawnt!"
-  spawn-failed: "&cHier wurde kein Geschenk platziert &7(eine andere Kiste liegt direkt daneben)."
+  spawn-failed: "&cHier wurde kein Geschenk platziert &7(Platz belegt oder eine andere Kiste liegt direkt daneben)."
   opened: "&a🎁 Frohe Weihnachten! &7Du hast bisher &e{0} &7Geschenk(e) geöffnet."
 
 # Namen von Mobs und Items
@@ -380,7 +380,7 @@ log:
     error-compressing-3d: "Fehler beim Komprimieren der 3D-Biome-Daten: {0}"
     invalid-3d-format: "Unbekanntes Snapshot-Format! Magic-Byte: {0}"
     unexpected-end-3d: "Unerwartetes Ende der 3D-Biome-Daten!"
-    empty-3d-name: "Leerer Biom-Name @ layer={0}, x={1}, z={2} - verwende PLAINS"
+    empty-3d-name: "Leerer Biom-Name @ layer={0}, x={1}, z={2} - Snapshot beschädigt, Chunk bleibt erhalten"
     corrupted-3d-name-too-long: "KORRUPTE DATENBANK: Biom-Namenslänge {0} @ layer={1}, x={2}, z={3}"
     stream-misalignment-3d: "Stream-Misalignment erkannt! Die Datenbank ist beschädigt."
     solution-clearsnap: "Lösung: /xmas biome clearsnap und Chunks neu laden für einen frischen Snapshot"

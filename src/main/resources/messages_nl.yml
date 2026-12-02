@@ -170,7 +170,7 @@ command:
 # Commando's - /xmasgift
 gift:
   spawned: "&aCadeau geplaatst!"
-  spawn-failed: "&cHier is geen cadeau geplaatst &7(er staat een andere kist naast)."
+  spawn-failed: "&cHier is geen cadeau geplaatst &7(plek bezet of er staat een andere kist naast)."
   opened: "&a🎁 Vrolijk kerstfeest! &7Aantal cadeaus dat je tot nu toe hebt geopend: &e{0}&7."
 
 # Namen van wezens en items

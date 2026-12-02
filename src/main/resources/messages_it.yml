@@ -170,7 +170,7 @@ command:
 # Comandi - /xmasgift
 gift:
   spawned: "&aRegalo piazzato!"
-  spawn-failed: "&cNessun regalo piazzato qui &7(c'è un altro baule accanto)."
+  spawn-failed: "&cNessun regalo piazzato qui &7(posto occupato o c'è un altro baule accanto)."
   opened: "&a🎁 Buon Natale! &7Regali che hai aperto finora: &e{0}&7."
 
 # Nomi di creature e oggetti

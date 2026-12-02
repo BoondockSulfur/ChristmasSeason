@@ -35,6 +35,11 @@ public class BiomeCompare {
     /** Only one compare or fix-diff at a time; both load many chunks. */
     private final java.util.concurrent.atomic.AtomicBoolean running = new java.util.concurrent.atomic.AtomicBoolean(false);
     private volatile boolean fixRunning;
+    /**
+     * Region tasks scheduled but not finished yet. After a timeout the worker gives up while some
+     * may still write biomes; until they are done no new run and no {@code /xmas on} may start.
+     */
+    private final java.util.concurrent.atomic.AtomicInteger pendingChunkTasks = new java.util.concurrent.atomic.AtomicInteger();
 
     public BiomeCompare(ChristmasSeason plugin) {
         this.plugin = plugin;
@@ -49,6 +54,7 @@ public class BiomeCompare {
      * @return {@code false} if a compare or fix-diff is already running
      */
     public boolean tryBegin(boolean fix) {
+        if (pendingChunkTasks.get() > 0) return false;
         if (!running.compareAndSet(false, true)) return false;
         fixRunning = fix;
         return true;
@@ -60,9 +66,9 @@ public class BiomeCompare {
         running.set(false);
     }
 
-    /** @return {@code true} while fix-diff writes biomes */
+    /** @return {@code true} while fix-diff runs or chunk tasks of a timed-out run are still pending */
     public boolean isFixRunning() {
-        return fixRunning;
+        return fixRunning || pendingChunkTasks.get() > 0;
     }
 
     /**
@@ -206,6 +212,11 @@ public class BiomeCompare {
             if (snapshot == null) continue;
 
             if (!acquire(inFlight)) return false;
+            pendingChunkTasks.incrementAndGet();
+            Runnable release = () -> {
+                pendingChunkTasks.decrementAndGet();
+                inFlight.release();
+            };
 
             ChunkJob job = new ChunkJob(world, coords.x, coords.z, snapshot);
             Runnable onOwner = () -> scheduler.runAtLocation(FoliaSchedulerHelper.chunkCenter(world, coords.x, coords.z), () -> {
@@ -215,7 +226,7 @@ public class BiomeCompare {
                     lang.logWarning("log.biome.chunk-error", job.x, job.z, e.getMessage());
                     if (plugin.isDebugMode()) e.printStackTrace();
                 } finally {
-                    inFlight.release();
+                    release.run();
                 }
             });
             try {
@@ -226,13 +237,13 @@ public class BiomeCompare {
                         try {
                             onOwner.run();
                         } catch (Exception schedulingError) {
-                            inFlight.release();
+                            release.run();
                             lang.logWarning("log.biome.chunk-error", coords.x, coords.z, schedulingError.getMessage());
                         }
                     });
                 }
             } catch (Exception schedulingError) {
-                inFlight.release();
+                release.run();
                 lang.logWarning("log.biome.chunk-error", coords.x, coords.z, schedulingError.getMessage());
                 return false;
             }

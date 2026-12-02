@@ -78,7 +78,7 @@ Looking for the Fabric version? See [ChristmasSeason-Fabric](https://github.com/
 
 ## 📦 Installation
 
-1. **Download:** Get `ChristmasSeason-2.7.0.jar`
+1. **Download:** Get `ChristmasSeason-2.7.1.jar`
 2. **Installation:** Copy the JAR to the `plugins/` folder
 3. **Server Start:** Start your server (Paper/Purpur/Folia)
 4. **Configuration:** Adjust `config.yml` (optional)
@@ -111,7 +111,7 @@ Looking for the Fabric version? See [ChristmasSeason-Fabric](https://github.com/
 | `/xmas stats [player]` | Gift statistics (top 10 + player) | `xmas.admin` |
 | `/xmas storm <on\|off\|toggle\|status\|pulse [seconds]>` | Controls the snowstorm (`off` pauses the auto phases) | `xmas.admin` |
 | `/xmas debug [verbose]` | Toggles debug output in the console | `xmas.admin` |
-| `/xmasgift` | Spawns a gift chest at your position | `xmas.admin` |
+| `/xmasgift` | Spawns a gift chest at your position (snow worlds only, on air or a snow layer) | `xmas.admin` |
 | `/advent [status\|<day>]` | Opens today's advent door / shows the calendar | `xmas.advent` (default: everyone) |
 | `/xmasoptout [wichtel\|elves\|snowmen\|all]` | Shows or toggles your own opt-out of the festive mobs | `xmas.optout` (default: everyone) |
 
@@ -203,6 +203,7 @@ gifts:
     commonItems: "4-7"
     extraItems: "1-3"
     rareChance: 0.6
+    secondRareChance: 0.25  # only when the first rare item dropped
   lootTables:               # "MATERIAL:amount" or {material, amount: "1-3", weight, name, lore, enchantments, glow}
     rare:
       - material: DIAMOND_SWORD
@@ -365,6 +366,12 @@ Chunks are spread evenly over the interval; one chunk costs about 2 ms on the ma
 
 ## 🔄 Migration Guide
 
+### From v2.7.0 to v2.7.1
+
+1. **Stop the server**
+2. **Replace the JAR** with `ChristmasSeason-2.7.1.jar`
+3. **Start the server** - done! `/xmasgift` now only works in snow worlds
+
 ### From v2.6.0 to v2.7.0
 
 1. **Stop the server**
@@ -430,6 +437,9 @@ Chunks are spread evenly over the interval; one chunk costs about 2 ms on the ma
 ## 📝 Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) for detailed version history.
+
+**v2.7.1 Highlights:**
+- 🐛 Bug fixes for `/xmas biome set`, `convert-all`, `fix-diff` and gift loot; less server load from hoppers and chunk loading
 
 **v2.7.0 Highlights:**
 - 🏜️ `biome.exclude.biomes` keeps chosen biomes (e.g. a desert) unconverted

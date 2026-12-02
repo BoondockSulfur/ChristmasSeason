@@ -2,6 +2,19 @@
 
 All notable changes to the ChristmasSeason plugin will be documented in this file.
 
+## [2.7.1] - 2026-12-02
+
+### Changed
+- **Gifts:** `/xmasgift` only works in snow worlds and never replaces a block.
+- **Performance:** hopper transfers and chunk loads no longer query the snapshot database or create block snapshots.
+
+### Fixed
+- **Biome:** `/xmas biome set` with a large radius no longer leaves chunks permanently unconverted.
+- **Biome:** a failed chunk can no longer leave `convert-all` stuck as running.
+- **Biome:** `/xmas on` waits for chunks a timed-out `fix-diff` is still writing.
+- **Biome:** damaged snapshots stay in the database instead of being restored as plains.
+- **Gifts:** the second rare item only drops in addition to the first, as documented.
+
 ## [2.7.0] - 2026-11-28
 
 ### Added

@@ -49,6 +49,16 @@ public class BiomeSnapshotDatabase {
     private final boolean readOnly;
     private Connection connection;
 
+    /** Chunk with a snapshot, for the in-memory index below. */
+    private record ChunkId(String world, int x, int z) {}
+
+    /**
+     * Every chunk that has a snapshot, mirrored from the {@code chunks} table while the database is
+     * open ({@code null} when closed). {@link #hasChunk} runs for each chunk load and conversion on the
+     * tick threads; answering it from memory keeps SQLite off those threads.
+     */
+    private volatile java.util.Set<ChunkId> chunkIndex;
+
     /** Resolved biome keys; a snapshot holds ~10k entries, so registry lookups are cached. */
     private final Map<String, Biome> biomeCache = new ConcurrentHashMap<>();
 
@@ -98,6 +108,7 @@ public class BiomeSnapshotDatabase {
         }
 
         createTable();
+        loadChunkIndex();
         plugin.getLanguageManager().logInfo("log.database.opened", dbFile.getName());
     }
 
@@ -127,6 +138,15 @@ public class BiomeSnapshotDatabase {
                          "world TEXT NOT NULL, x INTEGER NOT NULL, z INTEGER NOT NULL, " +
                          "data BLOB NOT NULL, PRIMARY KEY (world, x, z))");
         }
+    }
+
+    private void loadChunkIndex() throws SQLException {
+        java.util.Set<ChunkId> index = ConcurrentHashMap.newKeySet();
+        try (Statement stmt = connection.createStatement();
+             ResultSet rs = stmt.executeQuery("SELECT world, x, z FROM chunks")) {
+            while (rs.next()) index.add(new ChunkId(rs.getString(1), rs.getInt(2), rs.getInt(3)));
+        }
+        chunkIndex = index;
     }
 
     // ------------------------------------------------------------ formed snow/ice
@@ -319,6 +339,8 @@ public class BiomeSnapshotDatabase {
             pstmt.setLong(5, System.currentTimeMillis());
             pstmt.executeUpdate();
         }
+        java.util.Set<ChunkId> index = chunkIndex;
+        if (index != null) index.add(new ChunkId(world, x, z));
     }
 
     /** Decoded 3D snapshot of one chunk. */
@@ -371,6 +393,8 @@ public class BiomeSnapshotDatabase {
 
         /** @return biome stored for the layer containing {@code y}, or {@code null} outside the stored range */
         public Biome getBiomeAtY(int x, int z, int y) {
+            // Integer division rounds towards zero: without this check y just below yStart hit layer 0
+            if (y < yStart) return null;
             int layerIndex = (y - yStart) / yStep;
             if (layerIndex < 0 || layerIndex >= biomes.length) {
                 return null;
@@ -426,8 +450,18 @@ public class BiomeSnapshotDatabase {
         }
     }
 
-    /** @return {@code true} if a snapshot exists for the chunk */
-    public synchronized boolean hasChunk(String world, int x, int z) throws SQLException {
+    /**
+     * @return {@code true} if a snapshot exists for the chunk. Answered from memory, so it neither
+     *         queries SQLite nor waits for the database lock.
+     */
+    public boolean hasChunk(String world, int x, int z) throws SQLException {
+        java.util.Set<ChunkId> index = chunkIndex;
+        if (index != null) return index.contains(new ChunkId(world, x, z));
+        if (readOnly) return queryHasChunk(world, x, z);
+        throw new SQLException("Database is closed");
+    }
+
+    private synchronized boolean queryHasChunk(String world, int x, int z) throws SQLException {
         String sql = "SELECT 1 FROM chunks WHERE world = ? AND x = ? AND z = ? LIMIT 1";
         try (PreparedStatement pstmt = connection.prepareStatement(sql)) {
             pstmt.setString(1, world);
@@ -448,6 +482,8 @@ public class BiomeSnapshotDatabase {
             pstmt.setInt(3, z);
             pstmt.executeUpdate();
         }
+        java.util.Set<ChunkId> index = chunkIndex;
+        if (index != null) index.remove(new ChunkId(world, x, z));
     }
 
     /** @return number of stored chunks */
@@ -477,6 +513,8 @@ public class BiomeSnapshotDatabase {
             stmt.execute("DELETE FROM border_masks");
             stmt.execute("DELETE FROM formed_blocks");
         }
+        java.util.Set<ChunkId> index = chunkIndex;
+        if (index != null) index.clear();
         try (Statement stmt = connection.createStatement()) {
             stmt.execute("VACUUM");
         }
@@ -485,6 +523,7 @@ public class BiomeSnapshotDatabase {
 
     /** Closes the connection (SQLite checkpoints and removes the WAL file on close). */
     public synchronized void close() {
+        chunkIndex = null;
         if (connection != null) {
             try {
                 if (!connection.isClosed()) {
@@ -615,16 +654,20 @@ public class BiomeSnapshotDatabase {
         }
     }
 
-    /** Reads one length-prefixed key entry; corrupt or truncated data yields PLAINS (or throws on misalignment). */
+    /**
+     * Reads one length-prefixed key entry. Truncated or corrupt data throws, so the restore keeps the
+     * chunk's snapshot instead of writing PLAINS into the world and deleting it. Only an unknown
+     * biome (e.g. a removed data pack) falls back to PLAINS.
+     */
     private Biome readKey(GZIPInputStream gzip, int y, int x, int z, boolean namespaced) throws java.io.IOException {
         int nameLength = gzip.read();
         if (nameLength == -1) {
             plugin.getLanguageManager().logWarning("log.database.unexpected-end-3d");
-            return Biome.PLAINS;
+            throw new java.io.EOFException("Snapshot ends early at layer " + y);
         }
         if (nameLength == 0) {
             plugin.getLanguageManager().logWarning("log.database.empty-3d-name", y, x, z);
-            return Biome.PLAINS;
+            throw new java.io.IOException("Empty biome name at layer " + y + ", x " + x + ", z " + z);
         }
         if (nameLength > MAX_KEY_LENGTH) {
             plugin.getLanguageManager().logSevere("log.database.corrupted-3d-name-too-long", nameLength, y, x, z);
@@ -638,7 +681,7 @@ public class BiomeSnapshotDatabase {
             int bytesRead = gzip.read(nameBytes, totalRead, nameLength - totalRead);
             if (bytesRead == -1) {
                 plugin.getLanguageManager().logWarning("log.database.stream-premature-3d", nameLength, totalRead);
-                return Biome.PLAINS;
+                throw new java.io.EOFException("Snapshot ends inside a biome name at layer " + y);
             }
             totalRead += bytesRead;
         }
@@ -668,8 +711,7 @@ public class BiomeSnapshotDatabase {
                     int ordinalLo = gzip.read();
                     if (ordinalHi == -1 || ordinalLo == -1) {
                         plugin.getLanguageManager().logWarning("log.database.unexpected-end-3d");
-                        biomes[y][x][z] = Biome.PLAINS;
-                        continue;
+                        throw new java.io.EOFException("Snapshot ends early at layer " + y);
                     }
                     int ordinal = (ordinalHi << 8) | ordinalLo;
                     if (ordinal < allBiomes.length) {
