@@ -105,7 +105,7 @@ public class XmasCommand implements CommandExecutor {
     }
 
     private void handleReload(CommandSender sender) {
-        if (rejectWhileRestoring(sender)) return;
+        if (rejectWhileBusy(sender)) return;
         try {
             plugin.reloadAll();
             lang.send(sender, "command.reload.success");
@@ -130,7 +130,7 @@ public class XmasCommand implements CommandExecutor {
                 lang.send(sender, "command.biome.restore.disabled");
             }
             case "clearsnap" -> {
-                if (rejectWhileRestoring(sender)) return;
+                if (rejectWhileBusy(sender)) return;
                 if (plugin.isActive()) {
                     lang.send(sender, "command.biome.clearsnap.blocked-active");
                     return;
@@ -151,11 +151,20 @@ public class XmasCommand implements CommandExecutor {
         }
     }
 
-    /** The restore owns the database: commands that close or replace it have to wait. */
-    private boolean rejectWhileRestoring(CommandSender sender) {
-        if (!plugin.getBiomeSnowManager().isRestoring()) return false;
-        lang.send(sender, "command.on.restore-running");
-        return true;
+    /**
+     * A restore owns the database and an activation is still copying it into the SAFE backup:
+     * commands that close, replace or reset it have to wait.
+     */
+    private boolean rejectWhileBusy(CommandSender sender) {
+        if (plugin.getBiomeSnowManager().isRestoring()) {
+            lang.send(sender, "command.on.restore-running");
+            return true;
+        }
+        if (plugin.getEventController().isActivating()) {
+            lang.send(sender, "command.on.activation-running");
+            return true;
+        }
+        return false;
     }
 
     /** Reports why an active event cannot convert chunks; {@code /xmas off} is still possible. */
@@ -227,7 +236,7 @@ public class XmasCommand implements CommandExecutor {
             return;
         }
 
-        if (rejectWhileRestoring(sender)) return;
+        if (rejectWhileBusy(sender)) return;
         if (!plugin.getBiomeCompare().tryBegin(false)) {
             lang.send(sender, "command.biome.compare.already-running");
             return;
@@ -281,7 +290,7 @@ public class XmasCommand implements CommandExecutor {
             return;
         }
 
-        if (rejectWhileRestoring(sender)) return;
+        if (rejectWhileBusy(sender)) return;
         // While the event runs, the bubble would convert the fixed chunks again
         if (plugin.isActive()) {
             lang.send(sender, "command.biome.fix-diff.blocked-active");
@@ -344,8 +353,9 @@ public class XmasCommand implements CommandExecutor {
     private void handleConvertAll(CommandSender sender, String[] args) {
         BiomeSnowManager m = plugin.getBiomeSnowManager();
         if (args.length >= 3 && args[2].equalsIgnoreCase("cancel")) {
+            boolean wasRunning = m.isConvertRunning();
             m.cancelConvertAll();
-            lang.send(sender, "command.biome.convert-all.cancelled");
+            lang.send(sender, wasRunning ? "command.biome.convert-all.cancelled" : "command.biome.convert-all.not-running");
             return;
         }
         if (!plugin.isActive()) {
@@ -578,7 +588,7 @@ public class XmasCommand implements CommandExecutor {
                     lang.send(sender, "log.backup.restore-command", args[2]);
                     return;
                 }
-                if (rejectWhileRestoring(sender)) return;
+                if (rejectWhileBusy(sender)) return;
                 lang.send(sender, "command.backup.restoring");
                 if (backup.restoreBackup(backupFile)) {
                     lang.send(sender, "command.backup.restored");

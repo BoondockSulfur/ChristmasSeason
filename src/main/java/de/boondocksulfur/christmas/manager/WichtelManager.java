@@ -269,15 +269,18 @@ public class WichtelManager {
                 return;
             }
 
-            Zombie z = (Zombie) w.spawnEntity(spawn, EntityType.ZOMBIE);
-            z.setBaby();
-            z.customName(lang.getComponent("entity.wichtel"));
-            z.setCustomNameVisible(true);
-            z.setRemoveWhenFarAway(false);
-            // Items a Wichtel picks up would vanish with it when its lifetime ends
-            z.setCanPickupItems(false);
-            z.getScoreboardTags().add(TAG_WICHTEL);
-            if (z.getEquipment() != null) z.getEquipment().clear();
+            // No vanilla spawn randomisation: no chicken jockey, no random gear, no door breaking
+            Zombie z = w.spawn(spawn, Zombie.class, false, zombie -> {
+                zombie.setBaby();
+                zombie.setCanBreakDoors(false);
+                zombie.customName(lang.getComponent("entity.wichtel"));
+                zombie.setCustomNameVisible(true);
+                zombie.setRemoveWhenFarAway(false);
+                // Items a Wichtel picks up would vanish with it when its lifetime ends
+                zombie.setCanPickupItems(false);
+                zombie.getScoreboardTags().add(TAG_WICHTEL);
+                zombie.getEquipment().clear();
+            });
             z.setTarget(null);
             trackedWichtel.put(z.getUniqueId(), w.getName());
 

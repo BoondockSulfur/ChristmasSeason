@@ -2,6 +2,7 @@ package de.boondocksulfur.christmas.listener;
 
 import de.boondocksulfur.christmas.ChristmasSeason;
 import org.bukkit.block.Chest;
+import org.bukkit.block.DoubleChest;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -19,10 +20,22 @@ public class GiftOpenListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onOpen(InventoryOpenEvent e) {
-        InventoryHolder holder = e.getInventory().getHolder();
-        if (!(holder instanceof Chest chest)) return;
         if (!(e.getPlayer() instanceof Player player)) return;
-        if (!plugin.getGiftManager().isMarkedGiftChest(chest)) return;
-        plugin.getGiftManager().onFirstOpen(player, chest);
+        InventoryHolder holder = e.getInventory().getHolder(false);
+        if (holder instanceof Chest chest) {
+            openedHalf(player, chest);
+        } else if (holder instanceof DoubleChest dc) {
+            // A player placed a chest next to the gift: both halves open together
+            openedHalf(player, dc.getLeftSide(false));
+            openedHalf(player, dc.getRightSide(false));
+        }
+    }
+
+    private void openedHalf(Player player, InventoryHolder half) {
+        if (!(half instanceof Chest c)) return;
+        // Fresh state: the holder of an open inventory may be a stale snapshot
+        if (c.getBlock().getState() instanceof Chest chest && plugin.getGiftManager().isMarkedGiftChest(chest)) {
+            plugin.getGiftManager().onFirstOpen(player, chest);
+        }
     }
 }

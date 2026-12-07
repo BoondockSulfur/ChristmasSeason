@@ -43,6 +43,8 @@ public class StatsManager {
 
     /** Saves synchronously (used on disable). */
     public synchronized void save() {
+        // Cleared before the snapshot: an increment during the save sets it again
+        dirty.set(false);
         YamlConfiguration yml = new YamlConfiguration();
         for (Map.Entry<UUID, Integer> e : giftsOpened.entrySet()) {
             yml.set(e.getKey() + ".giftsOpened", e.getValue());
@@ -52,8 +54,8 @@ public class StatsManager {
         try {
             file.getParentFile().mkdirs();
             yml.save(file);
-            dirty.set(false);
         } catch (IOException e) {
+            dirty.set(true);
             plugin.getLogger().warning("Could not save stats.yml: " + e.getMessage());
         }
     }

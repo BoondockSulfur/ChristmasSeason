@@ -46,10 +46,12 @@ public class ChristmasSeason extends JavaPlugin {
     private GiftManager giftManager;
     private WichtelManager wichtelManager;
     private SnowmanManager snowmanManager;
-    private BiomeSnapshotBackup backupManager;
+    /** Replaced on reload (the backup folder follows the primary snow world). */
+    private volatile BiomeSnapshotBackup backupManager;
     private UpdateChecker updateChecker;
     private BiomeCompare biomeCompare;
-    private RegionIntegration regionIntegration;
+    /** Replaced on reload, so region plugins installed or updated since the start are found. */
+    private volatile RegionIntegration regionIntegration;
     private EventController eventController;
     private LootManager lootManager;
     private LoadedObjectSync loadedObjectSync;
@@ -332,6 +334,8 @@ public class ChristmasSeason extends JavaPlugin {
         languageManager.reload();
         lootManager.reload();
         validateConfig();
+        backupManager = new BiomeSnapshotBackup(this);
+        regionIntegration = new RegionIntegration(this);
         stopFeatures();
         if (isActive()) startFeatures();
         eventController.startSchedule();

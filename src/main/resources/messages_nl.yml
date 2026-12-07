@@ -113,6 +113,7 @@ command:
       started: "&a✓ Omzetting gestart: &f{0} &7chunks in &f{1}&7. Voortgang in de console en met '/xmas status'."
       running: "&eEr loopt al een omzetting: &f{0} &7- '/xmas biome convert-all cancel' stopt die."
       cancelled: "&c✗ Omzetting geannuleerd."
+      not-running: "&7Er loopt geen omzetting."
       only-active: "&cconvert-all werkt alleen als ChristmasSeason actief is."
       not-snow-world: "&cDie wereld is geen sneeuwwereld (zie snowWorld/snowWorlds in config.yml)."
       radius-too-large: "&cStraal {0} is te groot - maximaal &f{1} &cchunks zijn toegestaan."

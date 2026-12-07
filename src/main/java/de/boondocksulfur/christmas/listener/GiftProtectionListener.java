@@ -1,21 +1,25 @@
 package de.boondocksulfur.christmas.listener;
 
 import org.bukkit.Material;
+import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
 import org.bukkit.block.DoubleChest;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.InventoryHolder;
+import java.util.List;
 import de.boondocksulfur.christmas.ChristmasSeason;
 
 /**
  * Protects gift chests from hoppers and explosions. Players can still open and break
  * them - only automated emptying and creeper/TNT damage are prevented.
- * Can be disabled via {@code gifts.protectChests}.
+ * Can be disabled via {@code gifts.protectChests}. Destroyed chests are untracked either way.
  */
 public class GiftProtectionListener implements Listener {
 
@@ -66,5 +70,31 @@ public class GiftProtectionListener implements Listener {
         if (!protectionEnabled()) return;
         e.blockList().removeIf(b -> b.getType() == Material.CHEST
                 && plugin.getGiftManager().isGiftChest(b.getLocation()));
+    }
+
+    /** A broken chest no longer counts against the cap, attracts elves or keeps the hopper protection. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent e) {
+        untrackDestroyed(List.of(e.getBlock()));
+    }
+
+    /** Explosions only reach gift chests when {@code gifts.protectChests} is off. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onEntityExplodeDone(EntityExplodeEvent e) {
+        untrackDestroyed(e.blockList());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBlockExplodeDone(BlockExplodeEvent e) {
+        untrackDestroyed(e.blockList());
+    }
+
+    private void untrackDestroyed(List<Block> blocks) {
+        if (plugin.getGiftManager().getTrackedCount() == 0) return;
+        for (Block b : blocks) {
+            if (b.getType() == Material.CHEST && plugin.getGiftManager().isGiftChest(b.getLocation())) {
+                plugin.getGiftManager().untrack(b.getLocation());
+            }
+        }
     }
 }

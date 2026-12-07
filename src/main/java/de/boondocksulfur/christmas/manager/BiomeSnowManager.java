@@ -3,6 +3,7 @@ package de.boondocksulfur.christmas.manager;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Biome;
 import org.bukkit.Material;
@@ -88,8 +89,13 @@ public class BiomeSnowManager {
     /** Chunks set manually via {@code /xmas biome set}; never evicted, never overwritten by the bubble. */
     private final Set<ChunkKey> manualChunks = ConcurrentHashMap.newKeySet();
 
-    /** Y layout {yStart, yStep, layers} of chunks known to have a snapshot (saves a query per visit). */
+    /**
+     * Y layout {yStart, yStep, layers} of chunks known to have a snapshot (saves a query per
+     * visit). Only a cache: every lookup falls back to the database, so it is simply emptied
+     * when it grows too large (convert-all can touch millions of chunks).
+     */
     private final Map<ChunkKey, int[]> knownLayouts = new ConcurrentHashMap<>();
+    private static final int MAX_LAYOUT_CACHE = 20000;
 
     /** Neighbour chunks whose pre-event surface masks are already stored. */
     private final Set<ChunkKey> borderRecorded = ConcurrentHashMap.newKeySet();
@@ -514,8 +520,12 @@ public class BiomeSnowManager {
             // Successfully restored chunks were deleted individually; failed ones stay
             // in the database and are retried on the next '/xmas off'
             try {
-                if (errors.get() > 0) {
-                    lang.logWarning("log.biome.chunks-kept-for-retry", errors.get());
+                // A region task that passed isConversionAllowed() just before the restore
+                // started may have stored a snapshot after the chunk list was read (Folia):
+                // that chunk is still winter, so its snapshot must survive for the next run
+                int left = Math.max(errors.get(), database.getChunkCount());
+                if (left > 0) {
+                    lang.logWarning("log.biome.chunks-kept-for-retry", left);
                 } else {
                     database.clearAll(); // already empty - just compacts the file
                 }
@@ -1080,6 +1090,11 @@ public class BiomeSnowManager {
                 }
             }
         }
+    }
+
+    private void rememberLayout(ChunkKey key, int[] layout) {
+        if (knownLayouts.size() >= MAX_LAYOUT_CACHE) knownLayouts.clear();
+        knownLayouts.put(key, layout);
     }
 
     private boolean isConverted(BiomeSnapshotDatabase database, ChunkKey key) {
@@ -1738,26 +1753,35 @@ public class BiomeSnowManager {
         return Math.max(1, Math.min(64, plugin.getConfig().getInt("biome.verticalStep", CELL)));
     }
 
+    /** Vanilla Nether and End biomes; never converted. */
+    private static final Set<String> BLOCKED_VANILLA_BIOMES = Set.of(
+            "nether_wastes", "soul_sand_valley", "crimson_forest", "warped_forest", "basalt_deltas",
+            "the_end", "small_end_islands", "end_midlands", "end_highlands", "end_barrens");
+
+    /** Words that mark a datapack biome as Nether or End. */
+    private static final Set<String> BLOCKED_BIOME_WORDS = Set.of(
+            "nether", "crimson", "warped", "basalt", "soul", "end");
+
     /**
-     * Blacklist of biomes that are never converted: Nether, End and cave biomes.
-     * Works on the key only, so custom biomes containing these words are protected too.
+     * Blacklist of biomes that are never converted: Nether and End. Vanilla biomes are matched
+     * exactly; datapack biomes by whole words of their key, so {@code lavender_forest} is
+     * converted but {@code mypack:soul_wastes} is not. Cave biomes are handled by
+     * {@link #isCaveBiome}.
      */
-    private boolean isBiomeAllowedToChange(Biome biome) {
+    private static boolean isBiomeAllowedToChange(Biome biome) {
         if (biome == null) return false;
-        String name = biome.getKey().getKey().toUpperCase();
-
-        if (name.contains("NETHER")) return false;
-        if (name.contains("CRIMSON")) return false;
-        if (name.contains("WARPED")) return false;
-        if (name.contains("BASALT")) return false;
-        if (name.contains("SOUL")) return false;
-
-        if (name.contains("END")) return false;
-
-        if (name.contains("CAVE")) return false;
-        if (name.contains("DEEP_DARK")) return false;
-
+        NamespacedKey key = biome.getKey();
+        String path = key.getKey().toLowerCase(Locale.ROOT);
+        if (NamespacedKey.MINECRAFT.equals(key.getNamespace())) return !BLOCKED_VANILLA_BIOMES.contains(path);
+        for (String word : biomeWords(path)) {
+            if (BLOCKED_BIOME_WORDS.contains(word)) return false;
+        }
         return true;
+    }
+
+    /** Words of a biome key path, split at {@code _ / . -}. */
+    private static String[] biomeWords(String path) {
+        return path.split("[_/.\\-]");
     }
 
     /** @return Y layout {yStart, yStep, layers} the current config would snapshot for this world */
@@ -1806,7 +1830,7 @@ public class BiomeSnowManager {
         try {
             int[] stored = database.loadChunkLayout(key.world, key.x, key.z);
             if (stored != null) {
-                knownLayouts.put(key, stored);
+                rememberLayout(key, stored);
                 return stored;
             }
 
@@ -1858,7 +1882,7 @@ public class BiomeSnowManager {
             replaceSpillStrips(database, w, c.getX(), c.getZ(), null, masks, borderMasks(database, w, c.getX(), c.getZ()));
 
             database.saveChunk3D(key.world, key.x, key.z, biomes3D, minY, yStep, masks[0], masks[1]);
-            knownLayouts.put(key, layout);
+            rememberLayout(key, layout);
             // Only on the first conversion: later visits could already see snow that spilled over
             recordNeighbourMasks(database, w, key.x, key.z);
             plugin.verboseDebugLang("log.debug.snapshot.saved", key.x, key.z, yLayers);
@@ -1945,8 +1969,12 @@ public class BiomeSnowManager {
     /** @return {@code true} for cave biomes (dripstone, lush caves, deep dark and custom ones) */
     private static boolean isCaveBiome(Biome biome) {
         if (biome == null) return false;
-        String name = biome.getKey().getKey().toUpperCase(Locale.ROOT);
-        return name.contains("CAVE") || name.contains("DEEP_DARK");
+        String path = biome.getKey().getKey().toLowerCase(Locale.ROOT);
+        if (path.contains("deep_dark")) return true;
+        for (String word : biomeWords(path)) {
+            if (word.equals("cave") || word.equals("caves") || word.equals("cavern") || word.equals("caverns")) return true;
+        }
+        return false;
     }
 
     /**
@@ -1990,7 +2018,7 @@ public class BiomeSnowManager {
                 }
                 // Not converted yet: the bubble takes care of it with a fresh snapshot
                 if (layout == null) return;
-                knownLayouts.put(key, layout);
+                rememberLayout(key, layout);
             }
         }
         int[] range = applicableRange(w, layout);

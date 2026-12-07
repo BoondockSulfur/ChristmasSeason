@@ -113,6 +113,7 @@ command:
       started: "&a✓ Conversion started: &f{0} &7chunks in &f{1}&7. Progress in console and '/xmas status'."
       running: "&eA conversion is already running: &f{0} &7- '/xmas biome convert-all cancel' stops it."
       cancelled: "&c✗ Conversion cancelled."
+      not-running: "&7No conversion is running."
       only-active: "&cconvert-all only works while ChristmasSeason is active."
       not-snow-world: "&cThat world is not a snow world (see snowWorld/snowWorlds in config.yml)."
       radius-too-large: "&cRadius {0} is too large - at most &f{1} &cchunks are allowed."

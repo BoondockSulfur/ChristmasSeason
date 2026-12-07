@@ -67,7 +67,7 @@
         <dependency>
             <groupId>org.xerial</groupId>
             <artifactId>sqlite-jdbc</artifactId>
-            <version>3.45.0.0</version>
+            <version>3.54.1.0</version>
         </dependency>
     </dependencies>
 
@@ -123,8 +123,9 @@
                                     <include>org.bstats:bstats-base</include>
                                 </includes>
                             </artifactSet>
-                            <!-- JAR size: exclude exotic SQLite natives (Android, FreeBSD, 32-bit, ppc64).
-                                 Kept: Linux/Linux-Musl/Mac/Windows x86_64 and aarch64. -->
+                            <!-- JAR size: exclude exotic SQLite natives (Android, FreeBSD, 32-bit, ppc64, riscv64).
+                                 Kept: Linux/Linux-Musl/Mac/Windows x86_64 and aarch64.
+                                 Not relocated: the native library binds to org.sqlite by its JNI names. -->
                             <filters>
                                 <filter>
                                     <artifact>org.xerial:sqlite-jdbc</artifact>
@@ -135,6 +136,7 @@
                                         <exclude>org/sqlite/native/Linux/armv6/**</exclude>
                                         <exclude>org/sqlite/native/Linux/armv7/**</exclude>
                                         <exclude>org/sqlite/native/Linux/ppc64/**</exclude>
+                                        <exclude>org/sqlite/native/Linux/riscv64/**</exclude>
                                         <exclude>org/sqlite/native/Linux/x86/**</exclude>
                                         <exclude>org/sqlite/native/Linux-Musl/x86/**</exclude>
                                         <exclude>org/sqlite/native/Windows/armv7/**</exclude>

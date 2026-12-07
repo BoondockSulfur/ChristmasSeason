@@ -113,6 +113,7 @@ command:
       started: "&a✓ Преобразование запущено: &f{0} &7чанков в &f{1}&7. Прогресс в консоли и в '/xmas status'."
       running: "&eПреобразование уже идёт: &f{0} &7- '/xmas biome convert-all cancel' останавливает его."
       cancelled: "&c✗ Преобразование отменено."
+      not-running: "&7Преобразование не выполняется."
       only-active: "&cconvert-all работает только при включённом ChristmasSeason."
       not-snow-world: "&cЭтот мир не является снежным (см. snowWorld/snowWorlds в config.yml)."
       radius-too-large: "&cРадиус {0} слишком большой - допускается не более &f{1} &cчанков."

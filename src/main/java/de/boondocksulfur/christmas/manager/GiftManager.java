@@ -147,6 +147,14 @@ public class GiftManager {
         return loc != null && trackedGifts.contains(loc);
     }
 
+    /** Stops tracking a gift chest that was broken or blown up. */
+    public void untrack(Location loc) {
+        if (!trackedGifts.remove(loc)) return;
+        WrappedTask lt = giftLifetimeTasks.remove(loc);
+        if (lt != null) lt.cancel();
+        plugin.debug("Gift chest at " + loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ() + " destroyed");
+    }
+
     /** @return {@code true} if the block state is one of our chests (marker check) */
     public boolean isMarkedGiftChest(BlockState state) {
         return state instanceof Chest c
@@ -379,6 +387,9 @@ public class GiftManager {
             giftLifetimeTasks.remove(chestLoc);
             // Always untrack, even if players already broke the chest (otherwise the set grows forever)
             trackedGifts.remove(chestLoc);
+            // Never load a chunk for this: adopt() removes the expired chest on its next load
+            World w = chestLoc.getWorld();
+            if (w == null || !w.isChunkLoaded(chestLoc.getBlockX() >> 4, chestLoc.getBlockZ() >> 4)) return;
             removeIfMarked(chestLoc);
         }, delayTicks);
         if (lifetimeTask != null) {

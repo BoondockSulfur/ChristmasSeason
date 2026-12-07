@@ -59,6 +59,11 @@ public class EventController {
 
     // ---------------------------------------------------------- on / off
 
+    /** @return {@code true} while {@code /xmas on} is still writing the SAFE backup */
+    public boolean isActivating() {
+        return activating.get();
+    }
+
     /**
      * Activates the event: SAFE backup (off the main thread), config flag, managers, API event.
      *

@@ -16,19 +16,25 @@ public class SnowstormManager {
 
     private final ChristmasSeason plugin;
     private final FoliaSchedulerHelper scheduler;
-    private WrappedTask enforceTask, autoTask, pulseTask;
+    /**
+     * Changed from the global thread and, on Folia, from command threads ({@code /xmas storm}):
+     * every method that touches the tasks is synchronized.
+     */
+    private volatile WrappedTask enforceTask, autoTask, pulseTask;
     private volatile boolean desiredStorm = true;
     /** Stops the recursive auto-toggle chain reliably after stop(). */
     private volatile boolean autoRunning = false;
     /** State to return to when the running pulse ends. */
     private volatile boolean pulseResumesAuto, pulseRestoresStorm;
+    /** Lets a pulse end that was already running when it got cancelled tell it is stale. */
+    private long pulseGeneration;
 
     public SnowstormManager(ChristmasSeason plugin) {
         this.plugin = plugin;
         this.scheduler = plugin.getFoliaScheduler();
     }
 
-    public void start() {
+    public synchronized void start() {
         stop();
 
         if (!plugin.getConfig().getBoolean("snowstorm.enabled", true)) {
@@ -50,7 +56,7 @@ public class SnowstormManager {
         if ("auto".equalsIgnoreCase(mode)) startAuto(true);
     }
 
-    public void stop() {
+    public synchronized void stop() {
         autoRunning = false;
         if (enforceTask != null) { enforceTask.cancel(); enforceTask = null; }
         if (autoTask != null)     { autoTask.cancel();     autoTask = null; }
@@ -58,6 +64,7 @@ public class SnowstormManager {
     }
 
     private void cancelPulse() {
+        pulseGeneration++;
         if (pulseTask != null) { pulseTask.cancel(); pulseTask = null; }
     }
 
@@ -79,7 +86,7 @@ public class SnowstormManager {
     }
 
     /** Applies the current phase and schedules the next toggle (one delayed task instead of a per-tick timer). */
-    private void scheduleAutoToggle(boolean currentState, int onSec, int offSec) {
+    private synchronized void scheduleAutoToggle(boolean currentState, int onSec, int offSec) {
         if (!autoRunning) return;
 
         desiredStorm = currentState;
@@ -113,7 +120,7 @@ public class SnowstormManager {
      * {@code /xmas storm on} or the next start/reload, otherwise the next phase would switch
      * the storm back on; {@code true} resumes them.
      */
-    public void setStorm(boolean on) {
+    public synchronized void setStorm(boolean on) {
         cancelPulse();
         if (!on && autoRunning) {
             pauseAuto();
@@ -132,7 +139,7 @@ public class SnowstormManager {
      * a clear phase, otherwise the weather returns to what the manager kept before. A pulse
      * during a pulse only extends it.
      */
-    public void pulse(int seconds) {
+    public synchronized void pulse(int seconds) {
         if (pulseTask == null) {
             pulseResumesAuto = autoRunning;
             pulseRestoresStorm = enforceTask != null && !autoRunning && desiredStorm;
@@ -142,13 +149,17 @@ public class SnowstormManager {
         desiredStorm = true;
         scheduler.runGlobalTask(this::enforce);
 
+        final long generation = pulseGeneration;
         pulseTask = scheduler.runGlobalTaskLater(() -> {
-            pulseTask = null;
-            if (pulseResumesAuto && enforceTask != null) {
-                startAuto(false);
-            } else {
-                desiredStorm = pulseRestoresStorm;
-                enforce();
+            synchronized (this) {
+                if (generation != pulseGeneration) return;
+                pulseTask = null;
+                if (pulseResumesAuto && enforceTask != null) {
+                    startAuto(false);
+                } else {
+                    desiredStorm = pulseRestoresStorm;
+                    enforce();
+                }
             }
         }, seconds * 20L);
     }

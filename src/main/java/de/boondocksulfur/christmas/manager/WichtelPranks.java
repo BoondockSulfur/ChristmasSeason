@@ -85,7 +85,10 @@ class WichtelPranks {
         }
         if (pranks.isEmpty()) return;
 
-        lastPrank.put(target.getUniqueId(), System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        // Expired cooldowns are dropped, so players who left do not stay in the map
+        lastPrank.values().removeIf(t -> now - t >= cooldownMs);
+        lastPrank.put(target.getUniqueId(), now);
         pranks.get(random.nextInt(pranks.size())).run();
     }
 

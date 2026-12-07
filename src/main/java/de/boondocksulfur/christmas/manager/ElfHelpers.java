@@ -294,7 +294,11 @@ class ElfHelpers {
     }
 
     private void markHelped(Player player) {
-        lastHelp.put(player.getUniqueId(), System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        // Expired cooldowns are dropped, so players who left do not stay in the map
+        long cooldownMs = Math.max(0, plugin.getMobConfig().getLong("elves.helpers.playerCooldownSeconds", 120)) * 1000L;
+        lastHelp.values().removeIf(t -> now - t >= cooldownMs);
+        lastHelp.put(player.getUniqueId(), now);
     }
 
     private void heal(LivingEntity elf, Player player) {
