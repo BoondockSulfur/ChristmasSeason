@@ -30,6 +30,7 @@ Looking for the Fabric version? See [ChristmasSeason-Fabric](https://github.com/
 - **Elves:** Friendly allays that chase thieving Wichtel and fly the loot back to its item frame, owner or spot, heal hurt players, hand out treats, show the way to gifts and let crops grow
 - **Opt-out:** players switch Wichtel, elves or snowmen off for themselves with `/xmasoptout`; every mob feature can be switched off in `mobs.yml`
 - **Snowmen:** Snow golems that pelt players and hostile mobs with harmless snowballs (knockback only)
+- **Custom looks:** Wichtel can wear a head with your own texture (no resource pack needed) or a model from your resource pack; decoration items can use resource pack models too (see [Custom Looks](#-custom-looks))
 
 ### 📅 Season & Calendar
 - **Schedule:** activates and deactivates the event automatically by date (`schedule.*`, year-spanning windows like 12-01 → 01-06)
@@ -78,7 +79,7 @@ Looking for the Fabric version? See [ChristmasSeason-Fabric](https://github.com/
 
 ## 📦 Installation
 
-1. **Download:** Get `ChristmasSeason-2.7.1.jar`
+1. **Download:** Get `ChristmasSeason-2.8.0.jar`
 2. **Installation:** Copy the JAR to the `plugins/` folder
 3. **Server Start:** Start your server (Paper/Purpur/Folia)
 4. **Configuration:** Adjust `config.yml` (optional)
@@ -286,6 +287,54 @@ snowmen:
 
 ---
 
+## 🎨 Custom Looks
+
+Resource packs change a texture for *every* zombie or item of a type. To give only the event
+objects their own look, ChristmasSeason puts it on top of them instead.
+
+### Wichtel (`mobs.yml` → `wichtel.appearance`)
+
+```yaml
+appearance:
+  mode: head          # vanilla | head | model
+  headTexture: "eyJ0ZXh0dXJlcyI6..."
+  model: ""
+```
+
+- **`head`** – the Wichtel wears a player head with your texture. Every player sees it, no
+  resource pack needed. `headTexture` takes the *Value* (Base64) of a head, e.g. from
+  [minecraft-heads.com](https://minecraft-heads.com), a `textures.minecraft.net` URL or just
+  the texture hash.
+- **`model`** – the Wichtel wears an item with a model from your resource pack and turns
+  invisible itself, so the model is the whole Wichtel. `model` is the item model key, e.g.
+  `christmasseason:wichtel`. The model is shown like a helmet (`head` display transform).
+- The look never drops when a Wichtel dies, and `/xmas reload` applies a changed look to the
+  Wichtel already running around.
+
+### Decoration items (`config.yml` → `decoration.models`)
+
+```yaml
+decoration:
+  models:
+    SNOWBALL: "christmasseason:snowflake"
+```
+
+### Resource pack models
+
+The `model` keys point to item model definitions in your server resource pack
+(Minecraft 1.21.4+ format):
+
+```
+assets/christmasseason/items/wichtel.json         {"model": {"type": "minecraft:model", "model": "christmasseason:item/wichtel"}}
+assets/christmasseason/models/item/wichtel.json   your model, e.g. exported from Blockbench
+assets/christmasseason/textures/item/wichtel.png
+```
+
+Players without the pack see a missing texture, so only use `model` together with a server
+resource pack. `head` works for everyone.
+
+---
+
 ## 🔧 Performance Tuning
 
 ### For Paper/Purpur:
@@ -366,6 +415,12 @@ Chunks are spread evenly over the interval; one chunk costs about 2 ms on the ma
 
 ## 🔄 Migration Guide
 
+### From v2.7.1 to v2.8.0
+
+1. **Stop the server**
+2. **Replace the JAR** with `ChristmasSeason-2.8.0.jar`
+3. **Start the server** - done! The new keys `wichtel.appearance` and `decoration.models` are added with the normal look
+
 ### From v2.7.0 to v2.7.1
 
 1. **Stop the server**
@@ -437,6 +492,10 @@ Chunks are spread evenly over the interval; one chunk costs about 2 ms on the ma
 ## 📝 Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) for detailed version history.
+
+**v2.8.0 Highlights:**
+- 🎨 Custom looks: Wichtel with your own head texture or resource pack model, decoration items with resource pack models
+- 🐛 Fixes for datapack biomes, gift chests, Wichtel spawns and Folia
 
 **v2.7.1 Highlights:**
 - 🐛 Bug fixes for `/xmas biome set`, `convert-all`, `fix-diff` and gift loot; less server load from hoppers and chunk loading

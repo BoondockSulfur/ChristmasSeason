@@ -46,6 +46,7 @@ public class ChristmasSeason extends JavaPlugin {
     private GiftManager giftManager;
     private WichtelManager wichtelManager;
     private SnowmanManager snowmanManager;
+    private AppearanceManager appearanceManager;
     /** Replaced on reload (the backup folder follows the primary snow world). */
     private volatile BiomeSnapshotBackup backupManager;
     private UpdateChecker updateChecker;
@@ -77,6 +78,7 @@ public class ChristmasSeason extends JavaPlugin {
         loadMobConfig();
         loadState();
         this.backupManager     = new BiomeSnapshotBackup(this);
+        this.appearanceManager = new AppearanceManager(this);
         this.updateChecker     = new UpdateChecker(this);
         this.biomeCompare      = new BiomeCompare(this);
         this.snowstormManager  = new SnowstormManager(this);
@@ -333,6 +335,7 @@ public class ChristmasSeason extends JavaPlugin {
         loadMobConfig();
         languageManager.reload();
         lootManager.reload();
+        appearanceManager.reload();
         validateConfig();
         backupManager = new BiomeSnapshotBackup(this);
         regionIntegration = new RegionIntegration(this);
@@ -559,6 +562,7 @@ public class ChristmasSeason extends JavaPlugin {
     public UpdateChecker getUpdateChecker() { return updateChecker; }
     public BiomeCompare getBiomeCompare() { return biomeCompare; }
     public RegionIntegration getRegionIntegration() { return regionIntegration; }
+    public AppearanceManager getAppearanceManager() { return appearanceManager; }
     public GiftManager getGiftManager() { return giftManager; }
     public BiomeSnowManager getBiomeSnowManager() { return biomeSnowManager; }
     public WichtelManager getWichtelManager() { return wichtelManager; }

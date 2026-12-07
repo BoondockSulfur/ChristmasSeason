@@ -163,7 +163,14 @@ public class DecorationManager {
             ItemStack stack = new ItemStack(mat, Math.max(1, amount));
             net.kyori.adventure.text.Component name = lang.getComponent("entity.decoration");
             ItemMeta meta = stack.getItemMeta();
-            if (meta != null) { meta.displayName(name); stack.setItemMeta(meta); }
+            if (meta != null) {
+                meta.displayName(name);
+                // Optional resource pack model per material (decoration.models)
+                org.bukkit.NamespacedKey model = AppearanceManager.parseModelKey(
+                        plugin.getConfig().getString("decoration.models." + mat.name(), ""));
+                if (model != null) meta.setItemModel(model);
+                stack.setItemMeta(meta);
+            }
 
             Item item = w.dropItem(place, stack);
             item.customName(name);

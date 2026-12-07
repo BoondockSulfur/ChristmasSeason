@@ -2,6 +2,23 @@
 
 All notable changes to the ChristmasSeason plugin will be documented in this file.
 
+## [2.8.0] - 2026-12-07
+
+### Added
+- **Custom looks:** Wichtel can wear a head with your own texture (no resource pack needed) or a resource pack model (`wichtel.appearance` in `mobs.yml`).
+- **Decorations:** decoration items can use resource pack models (`decoration.models`).
+
+### Changed
+- **Biome:** datapack biomes are only kept unconverted when their name contains a Nether or End word as a whole word (e.g. `lavender_forest` is converted now).
+- **Library:** sqlite-jdbc 3.54.1.0.
+
+### Fixed
+- **Gifts:** expired gift chests no longer load chunks; broken chests stop counting against the limit; the first opening counts when a chest was placed next to a gift.
+- **Wichtel:** no more chicken jockeys or random equipment.
+- **Biome:** chunks converted while `/xmas off` starts keep their snapshot for the next restore (Folia).
+- **Commands:** backup and biome commands wait for a running `/xmas on`; `/xmas reload` picks up new region plugins and a changed snow world for backups.
+- **Folia:** `/xmas storm` is thread safe.
+
 ## [2.7.1] - 2026-12-02
 
 ### Changed

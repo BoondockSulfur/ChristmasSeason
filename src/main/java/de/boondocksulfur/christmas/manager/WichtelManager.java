@@ -173,6 +173,8 @@ public class WichtelManager {
         living.setCanPickupItems(false);
         living.setCustomNameVisible(true); // a restart during a hide prank must not keep the name hidden
         if (living instanceof Mob mob) mob.setAware(true); // elves fly with their AI paused
+        // Current look from the config (it may have changed since the mob spawned)
+        if (tracker == trackedWichtel && living instanceof Zombie z) plugin.getAppearanceManager().applyWichtel(z);
 
         boolean newlyTracked = tracker.put(id, entity.getWorld().getName()) == null;
         // After a chunk reload the old task holds a stale handle - always re-arm with the live one
@@ -280,6 +282,7 @@ public class WichtelManager {
                 zombie.setCanPickupItems(false);
                 zombie.getScoreboardTags().add(TAG_WICHTEL);
                 zombie.getEquipment().clear();
+                plugin.getAppearanceManager().applyWichtel(zombie);
             });
             z.setTarget(null);
             trackedWichtel.put(z.getUniqueId(), w.getName());

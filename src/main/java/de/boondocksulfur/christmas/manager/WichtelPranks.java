@@ -15,6 +15,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Snowball;
+import org.bukkit.entity.Zombie;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
@@ -196,10 +197,14 @@ class WichtelPranks {
     private void hide(Mob wichtel) {
         wichtel.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, HIDE_TICKS, 0, false, false, false));
         wichtel.setCustomNameVisible(false);
+        // A custom look on the head would stay visible
+        wichtel.getEquipment().setHelmet(null);
         wichtel.getWorld().spawnParticle(Particle.SNOWFLAKE, wichtel.getLocation().add(0, 0.5, 0), 25, 0.3, 0.4, 0.3, 0.02);
         giggle(wichtel);
         scheduler.runForEntityLater(wichtel, () -> {
-            if (wichtel.isValid()) wichtel.setCustomNameVisible(true);
+            if (!wichtel.isValid()) return;
+            wichtel.setCustomNameVisible(true);
+            if (wichtel instanceof Zombie z) plugin.getAppearanceManager().applyWichtel(z);
         }, () -> { }, HIDE_TICKS);
     }
 
