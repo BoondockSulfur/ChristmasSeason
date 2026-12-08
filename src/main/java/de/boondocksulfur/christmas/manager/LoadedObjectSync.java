@@ -48,13 +48,19 @@ public class LoadedObjectSync {
             plugin.getGiftManager().removeInChunk(chunk);
         }
         for (Entity entity : chunk.getEntities()) {
-            syncEntity(entity, active);
+            syncEntity(entity, active, false);
         }
     }
 
-    /** Adopts or removes one event entity, other entities are ignored. Must run on the entity's thread. */
-    public void syncEntity(Entity entity, boolean active) {
-        if (plugin.getWichtelManager().isEventMob(entity)) {
+    /**
+     * Adopts or removes one event entity, other entities are ignored. Must run on the entity's thread.
+     *
+     * @param fromDisk the entity was just loaded from the world files
+     */
+    public void syncEntity(Entity entity, boolean active, boolean fromDisk) {
+        if (AppearanceManager.isLookDisplay(entity)) {
+            syncLookDisplay(entity, active, fromDisk);
+        } else if (plugin.getWichtelManager().isEventMob(entity)) {
             if (active) plugin.getWichtelManager().adopt(entity);
             else {
                 plugin.getWichtelManager().returnLoot(entity);
@@ -66,6 +72,41 @@ public class LoadedObjectSync {
         } else if (plugin.getDecorationManager().isDecoration(entity)) {
             if (active) plugin.getDecorationManager().adopt((Item) entity);
             else remove(entity);
+        }
+    }
+
+    /**
+     * Look displays are never saved on purpose; one that comes from disk anyway is stale and its
+     * gift or mob gets a fresh one. Displays whose gift or mob is gone are removed.
+     */
+    private void syncLookDisplay(Entity display, boolean active, boolean fromDisk) {
+        if (!display.isValid()) return;
+        boolean gift = display.getScoreboardTags().contains(AppearanceManager.TAG_LOOK_GIFT);
+        if (gift) {
+            // Decoration gifts keep their look independent of the event
+            org.bukkit.block.Block block = AppearanceManager.giftBlockOf(display).getBlock();
+            if (block.getType() == org.bukkit.Material.BARREL && plugin.getGiftManager().isDecorGift(block.getState(false))) {
+                if (fromDisk) plugin.getAppearanceManager().ensureGiftDisplay(block);
+                return;
+            }
+        }
+        if (!active || fromDisk) {
+            display.remove();
+            if (active && gift) {
+                // Its gift was adopted on chunk load, possibly before this entity was loaded
+                org.bukkit.block.Block block = AppearanceManager.giftBlockOf(display).getBlock();
+                if (block.getType() == org.bukkit.Material.BARREL && plugin.getGiftManager().isMarkedGiftChest(block.getState())) {
+                    plugin.getAppearanceManager().ensureGiftDisplay(block);
+                }
+            }
+            return;
+        }
+        if (gift) {
+            org.bukkit.block.Block block = AppearanceManager.giftBlockOf(display).getBlock();
+            if (!plugin.getGiftManager().isGiftChest(block.getLocation())) display.remove();
+        } else {
+            Entity vehicle = display.getVehicle();
+            if (vehicle == null || !vehicle.isValid()) display.remove();
         }
     }
 

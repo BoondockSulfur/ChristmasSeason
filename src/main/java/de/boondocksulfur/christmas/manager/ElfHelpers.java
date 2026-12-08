@@ -261,8 +261,10 @@ class ElfHelpers {
             // Rise over walls instead of flying into them
             if (!next.getBlock().isPassable()) next = from.clone().add(0, FLIGHT_STEP, 0);
             next.setDirection(dir);
-            if (scheduler.isFolia()) elf.teleportAsync(next);
-            else elf.teleport(next);
+            // Keeps the look display riding on the elf
+            if (scheduler.isFolia()) elf.teleportAsync(next, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN,
+                    io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS);
+            else elf.teleport(next, io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS);
         }, () -> flights.remove(id), 1L, FLIGHT_PERIOD);
         if (task != null) flights.put(id, task);
         else if (elf instanceof Mob mob) mob.setAware(true);

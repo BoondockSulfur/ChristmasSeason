@@ -30,6 +30,7 @@ import java.util.concurrent.ThreadLocalRandom;
  *     lore: ["&amp;7Found under the tree"]
  *     enchantments: {sharpness: 2, unbreaking: 1}
  *     glow: true
+ *     model: "christmasseason:icicle"   # item_model from the resource pack
  *     commands: ["give %player% minecraft:emerald 4"]   # advent rewards only
  * </pre>
  */
@@ -45,9 +46,11 @@ public class LootManager {
         public final Map<Enchantment, Integer> enchantments;
         public final boolean glow;
         public final List<String> commands;
+        /** {@code item_model} from the resource pack, or {@code null} */
+        public final org.bukkit.NamespacedKey model;
 
         LootEntry(Material material, int minAmount, int maxAmount, double weight, String name, List<String> lore,
-                  Map<Enchantment, Integer> enchantments, boolean glow, List<String> commands) {
+                  Map<Enchantment, Integer> enchantments, boolean glow, List<String> commands, org.bukkit.NamespacedKey model) {
             this.material = material;
             this.minAmount = minAmount;
             this.maxAmount = maxAmount;
@@ -57,6 +60,7 @@ public class LootManager {
             this.enchantments = enchantments;
             this.glow = glow;
             this.commands = commands;
+            this.model = model;
         }
 
         /** @return {@code true} if this entry only runs commands (no item) */
@@ -103,7 +107,7 @@ public class LootManager {
                 return null;
             }
             int amount = split[1] == null ? 1 : Integer.parseInt(split[1]);
-            return new LootEntry(m, Math.max(1, amount), Math.max(1, amount), 1.0, null, List.of(), Map.of(), false, List.of());
+            return new LootEntry(m, Math.max(1, amount), Math.max(1, amount), 1.0, null, List.of(), Map.of(), false, List.of(), null);
         }
         if (o instanceof Map<?, ?> map) {
             Object matObj = map.get("material");
@@ -141,7 +145,12 @@ public class LootManager {
                     enchants.put(ench, level);
                 }
             }
-            return new LootEntry(m, amount[0], amount[1], weight, name, lore, enchants, glow, commands);
+            org.bukkit.NamespacedKey model = null;
+            if (map.get("model") != null) {
+                model = AppearanceManager.parseModelKey(String.valueOf(map.get("model")));
+                if (model == null) lang.logWarning("log.config.invalid-loot-model", String.valueOf(map.get("model")), path);
+            }
+            return new LootEntry(m, amount[0], amount[1], weight, name, lore, enchants, glow, commands, model);
         }
         lang.logWarning("log.config.loot-entry-invalid", path);
         return null;
@@ -238,6 +247,9 @@ public class LootManager {
             }
             if (entry.glow) {
                 meta.setEnchantmentGlintOverride(true);
+            }
+            if (entry.model != null) {
+                meta.setItemModel(entry.model);
             }
             stack.setItemMeta(meta);
         }

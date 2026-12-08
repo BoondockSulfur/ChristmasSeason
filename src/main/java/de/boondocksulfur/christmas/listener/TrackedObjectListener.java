@@ -6,6 +6,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
@@ -36,7 +37,7 @@ public class TrackedObjectListener implements Listener {
     public void onEntitiesLoad(EntitiesLoadEvent e) {
         boolean active = plugin.isActive();
         for (Entity entity : e.getEntities()) {
-            plugin.getLoadedObjectSync().syncEntity(entity, active);
+            plugin.getLoadedObjectSync().syncEntity(entity, active, true);
         }
     }
 
@@ -46,11 +47,29 @@ public class TrackedObjectListener implements Listener {
         // only restores the lifetime of existing chests, removal must always happen
         if (e.isNewChunk()) return;
         // Gifts only exist in snow worlds (spawns and /xmasgift); other worlds skip the block entity scan
-        if (!plugin.isSnowWorld(e.getWorld())) return;
+        if (!plugin.isSnowWorld(e.getWorld())) {
+            // Decoration gifts can stand anywhere; without a gift look they are plain barrels
+            if (plugin.getAppearanceManager().giftMaterial() == org.bukkit.Material.BARREL) {
+                plugin.getGiftManager().refreshDecorInChunk(e.getChunk());
+            }
+            return;
+        }
         if (plugin.isActive()) {
             plugin.getGiftManager().adoptInChunk(e.getChunk());
         } else {
             plugin.getGiftManager().removeInChunk(e.getChunk());
+        }
+    }
+
+    /** A removed event mob drops its look display (passengers would otherwise stay behind). */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onRemove(EntityRemoveEvent e) {
+        // On unload the displays go with the chunk anyway (they are never saved)
+        if (e.getCause() == EntityRemoveEvent.Cause.UNLOAD) return;
+        Entity entity = e.getEntity();
+        if (entity.getPassengers().isEmpty()) return;
+        if (plugin.getWichtelManager().isEventMob(entity) || plugin.getSnowmanManager().isEventSnowman(entity)) {
+            plugin.getAppearanceManager().removePassengers(entity);
         }
     }
 

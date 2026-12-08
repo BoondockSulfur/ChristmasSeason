@@ -174,7 +174,11 @@ public class WichtelManager {
         living.setCustomNameVisible(true); // a restart during a hide prank must not keep the name hidden
         if (living instanceof Mob mob) mob.setAware(true); // elves fly with their AI paused
         // Current look from the config (it may have changed since the mob spawned)
-        if (tracker == trackedWichtel && living instanceof Zombie z) plugin.getAppearanceManager().applyWichtel(z);
+        if (tracker == trackedWichtel && living instanceof Zombie z) {
+            plugin.getAppearanceManager().applyWichtel(z);
+        } else if (tracker == trackedElfen) {
+            plugin.getAppearanceManager().attachPassenger(living, AppearanceManager.Kind.ELF);
+        }
 
         boolean newlyTracked = tracker.put(id, entity.getWorld().getName()) == null;
         // After a chunk reload the old task holds a stale handle - always re-arm with the live one
@@ -319,6 +323,7 @@ public class WichtelManager {
             a.setCanPickupItems(false);
             a.getScoreboardTags().add(TAG_ELF);
             trackedElfen.put(a.getUniqueId(), w.getName());
+            plugin.getAppearanceManager().attachPassenger(a, AppearanceManager.Kind.ELF);
 
             startEntityStealTask(a);
             scheduleLifetime(a, trackedElfen);
@@ -661,10 +666,12 @@ public class WichtelManager {
                         || newLoc.clone().add(0, -1, 0).getBlock().isPassable()) {
                     return;
                 }
+                // Elves carry their look display as a passenger
                 if (scheduler.isFolia()) {
-                    entity.teleportAsync(newLoc);
+                    entity.teleportAsync(newLoc, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN,
+                            io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS);
                 } else {
-                    entity.teleport(newLoc);
+                    entity.teleport(newLoc, io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS);
                 }
             }
         }, () -> {

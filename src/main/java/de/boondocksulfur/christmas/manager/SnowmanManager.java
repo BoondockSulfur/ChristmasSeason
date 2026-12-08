@@ -120,6 +120,8 @@ public class SnowmanManager {
         WrappedTask old = entityAttackTasks.remove(sm.getUniqueId());
         if (old != null) old.cancel();
         startEntityAttackTask(sm);
+        // Current look from the config (it may have changed since the golem spawned)
+        plugin.getAppearanceManager().attachPassenger(sm, AppearanceManager.Kind.SNOWMAN);
         if (newlyTracked) {
             scheduleLifetime(sm);
             plugin.debug("Adopted snowman " + sm.getUniqueId());
@@ -181,6 +183,7 @@ public class SnowmanManager {
             sm.setDerp(false);
 
             trackedSnowmen.put(sm.getUniqueId(), w.getName());
+            plugin.getAppearanceManager().attachPassenger(sm, AppearanceManager.Kind.SNOWMAN);
             startEntityAttackTask(sm);
             scheduleLifetime(sm);
         });
@@ -235,7 +238,8 @@ public class SnowmanManager {
                     // Spectators, players with the bypass permission and opted-out players are never targeted
                     if (!attackPlayers || p.getGameMode() == org.bukkit.GameMode.SPECTATOR || p.hasPermission("xmas.bypass.snowmen")
                             || plugin.getOptOutManager().isOptedOut(p, OptOutManager.Category.SNOWMEN)) continue;
-                } else if (!attackMobs || !(e instanceof Enemy)) {
+                } else if (!attackMobs || !(e instanceof Enemy) || e instanceof org.bukkit.entity.Creeper) {
+                    // A creeper hit by a snowball would come over and blow a hole into the ground
                     continue;
                 }
                 double distSq = le.getLocation().distanceSquared(snowman.getLocation());

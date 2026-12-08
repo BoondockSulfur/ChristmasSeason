@@ -1,0 +1,19 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "christmasseason:wichtel"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "christmasseason:wichtel"
+      }
+    ],
+    "humanoid_baby": [
+      {
+        "texture": "christmasseason:wichtel"
+      }
+    ]
+  }
+}

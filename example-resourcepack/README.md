@@ -1,0 +1,61 @@
+# ChristmasSeason example resource pack
+
+Simple placeholder looks for every option of the plugin. Copy the folders you need into your
+server resource pack, or zip this folder (`pack.mcmeta` and `assets` at the top level) and use it
+as it is. Resource format 97 (Minecraft 26.3).
+
+| File | Used by |
+|------|---------|
+| `assets/christmasseason/items/wichtel_head.json` | Wichtel head with hat, nose and beard |
+| `assets/christmasseason/equipment/wichtel.json` + `textures/entity/equipment/*/wichtel.png` | Wichtel outfit (`humanoid_baby` is the layer baby zombies use) |
+| `assets/christmasseason/items/elf.json`, `elf_wing.json` | Elf model and its wing |
+| `assets/christmasseason/items/snowman.json` | Snowman model |
+| `assets/christmasseason/items/gift.json` | Gift model (`model` mode), also the gift item icon |
+| `assets/minecraft/textures/entity/chest/trapped*.png` | Gifts in `trapped_chest` mode (changes every trapped chest) |
+| `assets/christmasseason/items/gingerbread.json`, `candy_cane.json` | Decoration items |
+
+## Matching configuration
+
+`mobs.yml`:
+
+```yaml
+wichtel:
+  appearance:
+    mode: model
+    model: "christmasseason:wichtel_head"
+    hideZombie: false
+    outfit:
+      equipment: "christmasseason:wichtel"
+elves:
+  appearance:
+    mode: model
+    model: "christmasseason:elf"
+    bob: 0.08
+    wings:
+      model: "christmasseason:elf_wing"
+snowmen:
+  appearance:
+    mode: model
+    model: "christmasseason:snowman"
+```
+
+`config.yml`:
+
+```yaml
+decoration:
+  models:
+    COOKIE: "christmasseason:gingerbread"
+    RED_CANDLE: "christmasseason:candy_cane"
+gifts:
+  appearance:
+    mode: model               # or trapped_chest
+    model: "christmasseason:gift"
+    scale: 1.01
+```
+
+## Notes
+
+- The front of a model is its north side.
+- Head slot items are drawn at adult size: 16 model units are 10 pixels, the baby zombie head
+  is 6 pixels wide.
+- Model UVs always use a 0–16 scale, whatever the size of the texture.

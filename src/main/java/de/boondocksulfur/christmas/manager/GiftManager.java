@@ -3,8 +3,10 @@ package de.boondocksulfur.christmas.manager;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.Barrel;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.Chest;
+import org.bukkit.block.Container;
 import de.boondocksulfur.christmas.api.GiftOpenEvent;
 import de.boondocksulfur.christmas.api.GiftSpawnEvent;
 import org.bukkit.entity.Player;
@@ -43,8 +45,11 @@ public class GiftManager {
     /** Lifetime tasks per chest so cleanup can cancel them. */
     private final Map<Location, WrappedTask> giftLifetimeTasks = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** Skips the costly block state of every other tile entity when scanning a chunk. */
-    private static final Predicate<Block> IS_CHEST = block -> block.getType() == Material.CHEST;
+    /**
+     * Skips the costly block state of every other tile entity when scanning a chunk. Gifts are
+     * chests, or barrels under a custom look (see {@link AppearanceManager}).
+     */
+    private static final Predicate<Block> IS_GIFT_BLOCK = block -> isGiftMaterial(block.getType());
 
     private final java.util.concurrent.atomic.AtomicLong lastSpawnBroadcast = new java.util.concurrent.atomic.AtomicLong();
 
@@ -54,6 +59,10 @@ public class GiftManager {
     /** Layers of the snow layer the chest replaced (absent = none). */
     private final NamespacedKey giftSnowKey;
     private final NamespacedKey giftOpenedKey;
+    /** A gift barrel placed by a player from a gift item: keeps its look, never expires. */
+    private final NamespacedKey giftDecorKey;
+    /** Marks the item a broken gift barrel drops. */
+    private final NamespacedKey giftItemKey;
 
     public GiftManager(ChristmasSeason plugin) {
         this.plugin = plugin;
@@ -63,6 +72,8 @@ public class GiftManager {
         this.giftExpiresKey = new NamespacedKey(plugin, "gift-expires");
         this.giftSnowKey = new NamespacedKey(plugin, "gift-snow");
         this.giftOpenedKey = new NamespacedKey(plugin, "gift-opened");
+        this.giftDecorKey = new NamespacedKey(plugin, "gift-decor");
+        this.giftItemKey = new NamespacedKey(plugin, "gift-item");
     }
 
     // -------------------------------------------------------------- lifecycle
@@ -147,18 +158,69 @@ public class GiftManager {
         return loc != null && trackedGifts.contains(loc);
     }
 
-    /** Stops tracking a gift chest that was broken or blown up. */
+    /** Stops tracking a gift that was broken or blown up and removes its look. Must run on the block's thread. */
     public void untrack(Location loc) {
+        // The look display stands on its own and would stay behind without the barrel
+        plugin.getAppearanceManager().removeGiftDisplay(loc);
         if (!trackedGifts.remove(loc)) return;
         WrappedTask lt = giftLifetimeTasks.remove(loc);
         if (lt != null) lt.cancel();
         plugin.debug("Gift chest at " + loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ() + " destroyed");
     }
 
-    /** @return {@code true} if the block state is one of our chests (marker check) */
+    /** @return {@code true} for the block types a gift can be (see {@link AppearanceManager#giftMaterial()}) */
+    public static boolean isGiftMaterial(Material m) {
+        return m == Material.CHEST || m == Material.TRAPPED_CHEST || m == Material.BARREL;
+    }
+
+    /** @return {@code true} if the block state is one of our gifts (marker check) */
     public boolean isMarkedGiftChest(BlockState state) {
-        return state instanceof Chest c
+        return state instanceof Container c && isGiftMaterial(state.getType())
                 && c.getPersistentDataContainer().has(giftChestKey, PersistentDataType.BYTE);
+    }
+
+    /** @return {@code true} for a decoration gift a player placed from a gift item */
+    public boolean isDecorGift(BlockState state) {
+        return state instanceof Barrel b && b.getPersistentDataContainer().has(giftDecorKey, PersistentDataType.BYTE);
+    }
+
+    /** @return the item a broken gift barrel drops, or {@code null} if gifts have no head or model look */
+    public ItemStack createGiftItem() {
+        return plugin.getAppearanceManager().giftItem(lang.getComponent("entity.gift-chest"), giftItemKey);
+    }
+
+    public boolean isGiftItem(ItemStack item) {
+        return item != null && item.getType() == Material.BARREL && item.hasItemMeta()
+                && item.getItemMeta().getPersistentDataContainer().has(giftItemKey, PersistentDataType.BYTE);
+    }
+
+    /** Turns a barrel placed from a gift item into a decoration gift. Must run on the block's thread. */
+    public void placeDecorGift(Block block) {
+        if (!(block.getState() instanceof Barrel barrel)) return;
+        barrel.getPersistentDataContainer().set(giftDecorKey, PersistentDataType.BYTE, (byte) 1);
+        barrel.customName(lang.getComponent("entity.gift-chest"));
+        barrel.update();
+        plugin.getAppearanceManager().ensureGiftDisplay(block);
+    }
+
+    /**
+     * Recreates the look of every decoration gift in a chunk (displays are never saved).
+     * Independent of the event: decoration gifts belong to players. Must run on the chunk's thread.
+     */
+    public void refreshDecorInChunk(Chunk chunk) {
+        for (BlockState state : chunk.getTileEntities(block -> block.getType() == Material.BARREL, false)) {
+            if (isDecorGift(state)) plugin.getAppearanceManager().ensureGiftDisplay(state.getBlock());
+        }
+    }
+
+    /** @return the gift's own inventory (one half of a double chest at most) */
+    private static Inventory giftInventory(Container gift) {
+        return gift instanceof Chest chest ? chest.getBlockInventory() : gift.getInventory();
+    }
+
+    /** Barrels carry the custom look; plain chests never get a display (their lid would poke through). */
+    private void refreshLook(Container gift) {
+        if (gift.getType() == Material.BARREL) plugin.getAppearanceManager().ensureGiftDisplay(gift.getBlock());
     }
 
     /**
@@ -166,8 +228,10 @@ public class GiftManager {
      * tracks it and continues its lifetime timer with the remaining time. Must run on the
      * chunk's thread.
      */
-    public void adopt(Chest chest) {
+    public void adopt(Container chest) {
         Location loc = chest.getLocation();
+        // Look displays are not saved with the chunk: recreate it on every load
+        refreshLook(chest);
         if (trackedGifts.contains(loc)) return;
         trackedGifts.add(loc);
         Long expires = chest.getPersistentDataContainer().get(giftExpiresKey, PersistentDataType.LONG);
@@ -178,23 +242,27 @@ public class GiftManager {
 
     /** Adopts every marked chest in a chunk; must run on the chunk's thread. */
     public void adoptInChunk(Chunk chunk) {
-        for (BlockState state : chunk.getTileEntities(IS_CHEST, false)) {
+        for (BlockState state : chunk.getTileEntities(IS_GIFT_BLOCK, false)) {
             if (isMarkedGiftChest(state)) {
-                adopt((Chest) state);
+                adopt((Container) state);
+            } else if (isDecorGift(state)) {
+                plugin.getAppearanceManager().ensureGiftDisplay(state.getBlock());
             }
         }
     }
 
     /** Removes every marked chest in a chunk (event inactive); must run on the chunk's thread. */
     public void removeInChunk(Chunk chunk) {
-        for (BlockState state : chunk.getTileEntities(IS_CHEST, false)) {
+        for (BlockState state : chunk.getTileEntities(IS_GIFT_BLOCK, false)) {
             if (isMarkedGiftChest(state)) {
                 Location loc = state.getLocation();
                 trackedGifts.remove(loc);
                 WrappedTask lt = giftLifetimeTasks.remove(loc);
                 if (lt != null) lt.cancel();
-                removeChest((Chest) state);
+                removeChest((Container) state);
                 plugin.debug("Removed orphaned gift chest at " + loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ());
+            } else if (isDecorGift(state)) {
+                plugin.getAppearanceManager().ensureGiftDisplay(state.getBlock());
             }
         }
     }
@@ -223,8 +291,8 @@ public class GiftManager {
     /** Removes the block at {@code loc} if it is still one of our chests; must run on its thread. */
     private void removeIfMarked(Location loc) {
         Block block = loc.getBlock();
-        if (block.getState() instanceof Chest chest && isMarkedGiftChest(chest)) {
-            removeChest(chest);
+        if (block.getState() instanceof Container gift && isMarkedGiftChest(gift)) {
+            removeChest(gift);
         }
     }
 
@@ -233,11 +301,12 @@ public class GiftManager {
      * back (the restore then judges it like any other snow); otherwise the spot becomes air and
      * the ground below loses its snowy top.
      */
-    private void removeChest(Chest chest) {
+    private void removeChest(Container chest) {
         Block block = chest.getBlock();
+        plugin.getAppearanceManager().removeGiftDisplay(block.getLocation());
         Byte layers = chest.getPersistentDataContainer().get(giftSnowKey, PersistentDataType.BYTE);
         // Containers drop their contents when replaced; the loot vanishes with the chest
-        chest.getBlockInventory().clear();
+        giftInventory(chest).clear();
         boolean snowBack = layers != null && layers > 0
                 && (plugin.isActive() || plugin.getBiomeSnowManager().isRestoring());
         if (snowBack) {
@@ -306,8 +375,10 @@ public class GiftManager {
             return false;
         }
 
+        Material type = plugin.getAppearanceManager().giftMaterial();
+
         // Never merge with a player's chest into a double chest
-        for (BlockFace face : new BlockFace[]{BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST}) {
+        for (BlockFace face : type != Material.BARREL ? new BlockFace[]{BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST} : new BlockFace[0]) {
             Material neighbour = b.getRelative(face).getType();
             if (neighbour == Material.CHEST || neighbour == Material.TRAPPED_CHEST) {
                 plugin.debug("Gift spawn skipped: chest next to " + loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ());
@@ -320,10 +391,10 @@ public class GiftManager {
         if (event.isCancelled()) return false;
 
         int replacedSnow = b.getBlockData() instanceof org.bukkit.block.data.type.Snow snow ? snow.getLayers() : 0;
-        try { b.setType(Material.CHEST, false); } catch (Throwable ignored) { b.setType(Material.CHEST); }
+        try { b.setType(type, false); } catch (Throwable ignored) { b.setType(type); }
 
         BlockState state = b.getState();
-        if (!(state instanceof Chest chest)) return false;
+        if (!(state instanceof Container chest)) return false;
 
         chest.customName(lang.getComponent("entity.gift-chest"));
         chest.getPersistentDataContainer().set(giftChestKey, PersistentDataType.BYTE, (byte) 1);
@@ -331,7 +402,8 @@ public class GiftManager {
         if (replacedSnow > 0) chest.getPersistentDataContainer().set(giftSnowKey, PersistentDataType.BYTE, (byte) replacedSnow);
         chest.update();
 
-        fillGiftInventory(chest.getBlockInventory());
+        fillGiftInventory(giftInventory(chest));
+        refreshLook(chest);
 
         Location chestLoc = b.getLocation();
         trackedGifts.add(chestLoc);
@@ -353,7 +425,7 @@ public class GiftManager {
      * Called by the open listener. The first player to open a chest gets counted,
      * effects play and {@link GiftOpenEvent} is fired. Must run on the chest's thread.
      */
-    public void onFirstOpen(Player player, Chest chest) {
+    public void onFirstOpen(Player player, Container chest) {
         if (chest.getPersistentDataContainer().has(giftOpenedKey, PersistentDataType.BYTE)) return;
         chest.getPersistentDataContainer().set(giftOpenedKey, PersistentDataType.BYTE, (byte) 1);
         chest.update();

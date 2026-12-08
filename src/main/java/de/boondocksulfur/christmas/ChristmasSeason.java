@@ -326,6 +326,7 @@ public class ChristmasSeason extends JavaPlugin {
         if (giftManager != null) giftManager.stop();
         if (wichtelManager != null) wichtelManager.stop();
         if (snowmanManager != null) snowmanManager.stop();
+        if (appearanceManager != null) appearanceManager.stop();
     }
 
     /** {@code /xmas reload}: reloads config and language, restarts all managers. */

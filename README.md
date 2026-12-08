@@ -30,7 +30,7 @@ Looking for the Fabric version? See [ChristmasSeason-Fabric](https://github.com/
 - **Elves:** Friendly allays that chase thieving Wichtel and fly the loot back to its item frame, owner or spot, heal hurt players, hand out treats, show the way to gifts and let crops grow
 - **Opt-out:** players switch Wichtel, elves or snowmen off for themselves with `/xmasoptout`; every mob feature can be switched off in `mobs.yml`
 - **Snowmen:** Snow golems that pelt players and hostile mobs with harmless snowballs (knockback only)
-- **Custom looks:** Wichtel can wear a head with your own texture (no resource pack needed) or a model from your resource pack; decoration items can use resource pack models too (see [Custom Looks](#-custom-looks))
+- **Custom looks:** own looks for Wichtel, elves, snowmen, gifts and decoration items - player heads without a resource pack, or models and textures from your pack, with an example pack (see [Custom Looks](#-custom-looks))
 
 ### 📅 Season & Calendar
 - **Schedule:** activates and deactivates the event automatically by date (`schedule.*`, year-spanning windows like 12-01 → 01-06)
@@ -289,49 +289,99 @@ snowmen:
 
 ## 🎨 Custom Looks
 
-Resource packs change a texture for *every* zombie or item of a type. To give only the event
-objects their own look, ChristmasSeason puts it on top of them instead.
+Resource packs change a texture for *every* zombie, allay or chest. To give only the event
+objects their own look, ChristmasSeason dresses them up or puts a model on top of them. The
+[example resource pack](example-resourcepack/) shows every option with ready-made files.
+
+> Players without the pack see missing textures. Use pack based looks only together with a
+> server resource pack (`require-resource-pack=true`). `head` and outfit colors work for everyone.
 
 ### Wichtel (`mobs.yml` → `wichtel.appearance`)
 
 ```yaml
 appearance:
-  mode: head          # vanilla | head | model
-  headTexture: "eyJ0ZXh0dXJlcyI6..."
-  model: ""
+  mode: model                     # vanilla | head | model
+  headTexture: ""                 # for head
+  model: "christmasseason:wichtel_head"
+  hideZombie: false               # model: false = the model is only the head
+  outfit:
+    helmet: ""                    # dyed leather, hex color, empty = not worn
+    chestplate: "#2E7D32"
+    leggings: "#C62828"
+    boots: "#5D4037"
+    equipment: "christmasseason:wichtel"   # equipment texture from your pack
 ```
 
-- **`head`** – the Wichtel wears a player head with your texture. Every player sees it, no
-  resource pack needed. `headTexture` takes the *Value* (Base64) of a head, e.g. from
-  [minecraft-heads.com](https://minecraft-heads.com), a `textures.minecraft.net` URL or just
-  the texture hash.
-- **`model`** – the Wichtel wears an item with a model from your resource pack and turns
-  invisible itself, so the model is the whole Wichtel. `model` is the item model key, e.g.
-  `christmasseason:wichtel`. The model is shown like a helmet (`head` display transform).
-- The look never drops when a Wichtel dies, and `/xmas reload` applies a changed look to the
-  Wichtel already running around.
+- **`head`** – a player head with your texture, no resource pack needed. `headTexture` takes
+  the *Value* (Base64) of a head, e.g. from [minecraft-heads.com](https://minecraft-heads.com),
+  a `textures.minecraft.net` URL or just the texture hash.
+- **`model`** – an item model from your pack, worn in the head slot. With `hideZombie: true` the
+  zombie turns invisible and the model is the whole Wichtel (it does not walk). With
+  `hideZombie: false` the model is a head (face, hat) on the visible, dressed zombie.
+- **`outfit`** – clothes that move with the Wichtel. Colors dye leather pieces; `equipment`
+  names an equipment texture (`assets/<ns>/equipment/<name>.json`) worn on all four pieces.
+  Wichtel are baby zombies: since 26.x they use the `humanoid_baby` layer with its own 64×64
+  layout (see the example pack). The outfit gives no armor and is never dropped.
+
+### Elves and snowmen (`mobs.yml` → `elves.appearance`, `snowmen.appearance`)
+
+```yaml
+appearance:
+  mode: model                     # vanilla | head | model
+  model: "christmasseason:elf"
+  scale: 1.0
+  offsetY: 0.0
+  bob: 0.08                       # hover height in blocks, 0 = still
+  wings:                          # elves; empty model = no wings
+    model: "christmasseason:elf_wing"
+    offsetY: 0.05
+    offsetBack: 0.1
+    strokeTicks: 4
+```
+
+The mob turns invisible and carries the look on top. A model cannot be animated by the game
+itself, so the plugin moves it: `bob` lets it hover, `wings` shows a wing model left and right
+that flaps. The client interpolates between the poses, a few small packets per second.
+The front of a model is its **north** side.
+
+### Gifts (`config.yml` → `gifts.appearance`)
+
+```yaml
+appearance:
+  mode: model                     # vanilla | trapped_chest | head | model
+  model: "christmasseason:gift"
+  scale: 1.01
+  offsetY: 0.0
+```
+
+- **`trapped_chest`** – gifts are trapped chests; give `entity/chest/trapped*.png` your own
+  texture. The lid still opens, normal chests stay as they are, but trapped chests built by
+  players look the same.
+- **`head` / `model`** – gifts spawn as barrels under the look (a chest lid would poke through).
+  A broken gift drops a gift item with the look as its icon; placed again it becomes a
+  decoration gift: a barrel with the look that never expires and stays after `/xmas off`.
+  Keep `scale` a little above 1 so the barrel does not shine through.
 
 ### Decoration items (`config.yml` → `decoration.models`)
 
 ```yaml
 decoration:
   models:
-    SNOWBALL: "christmasseason:snowflake"
+    COOKIE: "christmasseason:gingerbread"
+    RED_CANDLE: "christmasseason:candy_cane"
 ```
+
+The items stay what they are and keep the model in the inventory.
 
 ### Resource pack models
 
-The `model` keys point to item model definitions in your server resource pack
-(Minecraft 1.21.4+ format):
+`model` keys point to item model definitions (Minecraft 1.21.4+ format):
 
 ```
-assets/christmasseason/items/wichtel.json         {"model": {"type": "minecraft:model", "model": "christmasseason:item/wichtel"}}
-assets/christmasseason/models/item/wichtel.json   your model, e.g. exported from Blockbench
-assets/christmasseason/textures/item/wichtel.png
+assets/christmasseason/items/elf.json         {"model": {"type": "minecraft:model", "model": "christmasseason:item/elf"}}
+assets/christmasseason/models/item/elf.json   your model, e.g. exported from Blockbench
+assets/christmasseason/textures/item/elf.png
 ```
-
-Players without the pack see a missing texture, so only use `model` together with a server
-resource pack. `head` works for everyone.
 
 ---
 
