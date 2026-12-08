@@ -9,7 +9,7 @@ All notable changes to the ChristmasSeason plugin will be documented in this fil
 - **Wichtel:** outfit as dyed leather or equipment texture from the resource pack; a model can be just the head of the visible zombie (`hideZombie: false`).
 - **Elves and snowmen:** models can hover (`bob`) and elves can flap wings (`wings`).
 - **Gifts:** `trapped_chest` mode for an own chest texture; with a model, broken gifts drop a gift item that can be placed as a decoration gift.
-- **Decorations and loot:** decoration items (`decoration.models`) and loot entries (`model`) can use resource pack models.
+- **Decorations and loot:** decoration items (`decoration.models`) and loot entries (`model`) can use resource pack models; decoration items with a model cannot be placed.
 
 ### Changed
 - **Biome:** datapack biomes are only kept unconverted when their name contains a Nether or End word as a whole word (e.g. `lavender_forest` is converted now).

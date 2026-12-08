@@ -45,7 +45,7 @@ snowmen:
 decoration:
   models:
     COOKIE: "christmasseason:gingerbread"
-    RED_CANDLE: "christmasseason:candy_cane"
+    MELON_SLICE: "christmasseason:candy_cane"   # add MELON_SLICE to decoration.drops
 gifts:
   appearance:
     mode: model               # or trapped_chest
@@ -56,6 +56,8 @@ gifts:
 ## Notes
 
 - The front of a model is its north side.
+- Decoration items with a model cannot be placed. The candy cane sits on `MELON_SLICE`, so it
+  is edible; add `MELON_SLICE:3` to `decoration.drops`.
 - Head slot items are drawn at adult size: 16 model units are 10 pixels, the baby zombie head
   is 6 pixels wide.
 - Model UVs always use a 0–16 scale, whatever the size of the texture.

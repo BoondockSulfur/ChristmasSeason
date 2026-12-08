@@ -195,4 +195,17 @@ public class DecorationManager {
             trackedDecorations.remove(itemId);
         }, () -> trackedDecorations.remove(itemId), Lifetime.ticksLeft(plugin, item, lifetime * 20L));
     }
+
+    /**
+     * @return {@code true} for a decoration item that shows a resource pack model
+     * ({@code decoration.models}): placed, it would turn back into the plain block
+     */
+    public boolean isModelDecoration(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) return false;
+        ItemMeta meta = item.getItemMeta();
+        if (!meta.hasItemModel()) return false;
+        NamespacedKey model = AppearanceManager.parseModelKey(
+                plugin.getConfig().getString("decoration.models." + item.getType().name(), ""));
+        return model != null && model.equals(meta.getItemModel());
+    }
 }

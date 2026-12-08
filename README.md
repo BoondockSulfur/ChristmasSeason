@@ -368,10 +368,12 @@ appearance:
 decoration:
   models:
     COOKIE: "christmasseason:gingerbread"
-    RED_CANDLE: "christmasseason:candy_cane"
+    MELON_SLICE: "christmasseason:candy_cane"   # add MELON_SLICE to decoration.drops
 ```
 
-The items stay what they are and keep the model in the inventory.
+The items stay what they are and keep the model in the inventory. Items with a model cannot be
+placed as blocks (a candle would lose its look), so pick a base item that fits: a food item
+makes the decoration edible, e.g. a candy cane on `MELON_SLICE`.
 
 ### Resource pack models
 
