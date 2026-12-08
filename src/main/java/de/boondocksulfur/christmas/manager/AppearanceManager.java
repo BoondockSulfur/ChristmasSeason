@@ -23,6 +23,7 @@ import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.entity.Zombie;
 import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
@@ -370,7 +371,7 @@ public class AppearanceManager {
     }
 
     public static boolean isLookDisplay(Entity e) {
-        return e instanceof ItemDisplay
+        return e instanceof Display
                 && (e.getScoreboardTags().contains(TAG_LOOK_MOB) || e.getScoreboardTags().contains(TAG_LOOK_GIFT));
     }
 
@@ -433,15 +434,33 @@ public class AppearanceManager {
         // The passenger seat is on top of the mob: centre the look on its body
         float baseY = -(float) vehicle.getHeight() / 2f + look.offsetY();
         Animation anim = look.animation();
-        java.util.List<ItemDisplay> displays = new java.util.ArrayList<>(3);
+        java.util.List<Display> displays = new java.util.ArrayList<>(4);
         displays.add(spawnPassenger(vehicle, look.item(), transformation(look, baseY)));
         if (anim.wings() != null) {
             displays.add(spawnPassenger(vehicle, anim.wings(), wingTransformation(look, baseY, false, WING_CLOSED)));
             displays.add(spawnPassenger(vehicle, anim.wings(), wingTransformation(look, baseY, true, WING_CLOSED)));
         }
+        // An invisible mob shows no name tag: the name rides along as text
+        if (vehicle.isCustomNameVisible() && vehicle.customName() != null) displays.add(spawnName(vehicle));
         startAnimation(vehicle, look, baseY, displays);
     }
 
+    private TextDisplay spawnName(LivingEntity vehicle) {
+        TextDisplay display = vehicle.getWorld().spawn(vehicle.getLocation(), TextDisplay.class, d -> {
+            d.setPersistent(false);
+            d.getScoreboardTags().add(TAG_LOOK_MOB);
+            d.text(vehicle.customName());
+            d.setBillboard(Display.Billboard.CENTER);
+            d.setTeleportDuration((int) ROTATION_PERIOD);
+            d.setTransformation(new Transformation(new Vector3f(0f, NAME_HEIGHT, 0f), new AxisAngle4f(),
+                    new Vector3f(1f, 1f, 1f), new AxisAngle4f()));
+        });
+        vehicle.addPassenger(display);
+        return display;
+    }
+
+    /** Height of the name above the mob's top, like a vanilla name tag. */
+    private static final float NAME_HEIGHT = 0.3f;
     private static final float WING_OPEN = 70f;
     private static final float WING_CLOSED = 15f;
     /** Ticks for one hover cycle up and down. */
@@ -493,7 +512,7 @@ public class AppearanceManager {
      * strokes and hover go out as new transformations once per stroke; the client interpolates
      * between them, so a few small packets per second give a smooth movement.
      */
-    private void startAnimation(LivingEntity vehicle, Look look, float baseY, java.util.List<ItemDisplay> displays) {
+    private void startAnimation(LivingEntity vehicle, Look look, float baseY, java.util.List<Display> displays) {
         UUID id = vehicle.getUniqueId();
         Animation anim = look.animation();
         int step = anim.flapTicks();
@@ -506,7 +525,7 @@ public class AppearanceManager {
                 return;
             }
             float yaw = vehicle.getBodyYaw();
-            for (ItemDisplay d : displays) d.setRotation(yaw, 0f);
+            for (Display d : displays) d.setRotation(yaw, 0f);
             if (!anim.moves()) return;
 
             tick[0] += (int) ROTATION_PERIOD;
@@ -514,7 +533,7 @@ public class AppearanceManager {
             int stroke = tick[0] / step;
             float y = baseY + anim.bob() * (float) Math.sin(2 * Math.PI * tick[0] / BOB_PERIOD);
             interpolate(displays.get(0), transformation(look, y), step);
-            if (displays.size() == 3) {
+            if (anim.wings() != null) {
                 float open = stroke % 2 == 0 ? WING_OPEN : WING_CLOSED;
                 interpolate(displays.get(1), wingTransformation(look, y, false, open), step);
                 interpolate(displays.get(2), wingTransformation(look, y, true, open), step);
@@ -529,7 +548,7 @@ public class AppearanceManager {
         }
     }
 
-    private static void interpolate(ItemDisplay display, Transformation target, int ticks) {
+    private static void interpolate(Display display, Transformation target, int ticks) {
         display.setInterpolationDelay(0);
         display.setInterpolationDuration(ticks);
         display.setTransformation(target);

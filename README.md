@@ -339,8 +339,8 @@ appearance:
     strokeTicks: 4
 ```
 
-The mob turns invisible and carries the look on top. A model cannot be animated by the game
-itself, so the plugin moves it: `bob` lets it hover, `wings` shows a wing model left and right
+The mob turns invisible and carries the look on top; its name stays visible above it. A model
+cannot be animated by the game itself, so the plugin moves it: `bob` lets it hover, `wings` shows a wing model left and right
 that flaps. The client interpolates between the poses, a few small packets per second.
 The front of a model is its **north** side.
 
