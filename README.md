@@ -471,7 +471,7 @@ Chunks are spread evenly over the interval; one chunk costs about 2 ms on the ma
 
 1. **Stop the server**
 2. **Replace the JAR** with `ChristmasSeason-2.8.0.jar`
-3. **Start the server** - done! The new keys `wichtel.appearance` and `decoration.models` are added with the normal look
+3. **Start the server** - done! The new `appearance` keys (Wichtel, elves, snowmen, gifts) and `decoration.models` are added with the normal look
 
 ### From v2.7.0 to v2.7.1
 
@@ -546,7 +546,8 @@ Chunks are spread evenly over the interval; one chunk costs about 2 ms on the ma
 See [CHANGELOG.md](CHANGELOG.md) for detailed version history.
 
 **v2.8.0 Highlights:**
-- 🎨 Custom looks: Wichtel with your own head texture or resource pack model, decoration items with resource pack models
+- 🎨 Custom looks for Wichtel, elves, snowmen and gifts (head texture or resource pack model), gift items and decoration gifts, example resource pack
+- ⛄ Snowmen no longer attack creepers
 - 🐛 Fixes for datapack biomes, gift chests, Wichtel spawns and Folia
 
 **v2.7.1 Highlights:**
