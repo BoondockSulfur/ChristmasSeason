@@ -197,8 +197,9 @@ class WichtelPranks {
     private void hide(Mob wichtel) {
         wichtel.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, HIDE_TICKS, 0, false, false, false));
         wichtel.setCustomNameVisible(false);
-        // A custom look on the head would stay visible
-        wichtel.getEquipment().setHelmet(null);
+        // A custom head or outfit would stay visible
+        if (wichtel instanceof Zombie z) AppearanceManager.stripWichtel(z);
+        else wichtel.getEquipment().setHelmet(null);
         wichtel.getWorld().spawnParticle(Particle.SNOWFLAKE, wichtel.getLocation().add(0, 0.5, 0), 25, 0.3, 0.4, 0.3, 0.02);
         giggle(wichtel);
         scheduler.runForEntityLater(wichtel, () -> {

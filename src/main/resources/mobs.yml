@@ -49,10 +49,16 @@ wichtel:
   #   model:   wears an item with a model from your resource pack (item_model "namespace:name");
   #            the zombie itself turns invisible, so the model is the whole Wichtel. Players
   #            without the pack see a missing texture.
+  #   outfit:  dyed leather clothes as hex color (e.g. "#2E7D32"), empty = not worn. Works with
+  #            vanilla and head, gives no armor and is never dropped.
   appearance:
     mode: vanilla
     headTexture: ""
     model: ""
+    outfit:
+      chestplate: ""
+      leggings: ""
+      boots: ""
 
 elves:
   enabled: true

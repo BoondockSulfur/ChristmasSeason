@@ -4,13 +4,18 @@ import com.destroystokyo.paper.profile.PlayerProfile;
 import com.destroystokyo.paper.profile.ProfileProperty;
 import de.boondocksulfur.christmas.ChristmasSeason;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Zombie;
 import org.bukkit.inventory.EntityEquipment;
+import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.LeatherArmorMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 
 import java.nio.charset.StandardCharsets;
@@ -29,6 +34,7 @@ import java.util.UUID;
  * </ul>
  *
  * Wichtel wear the look on their head; in {@code model} mode the zombie itself is invisible.
+ * Independent of the mode, Wichtel can wear dyed leather clothes ({@code outfit}).
  */
 public class AppearanceManager {
 
@@ -53,8 +59,14 @@ public class AppearanceManager {
 
     private static final Look VANILLA = new Look(Mode.VANILLA, null);
 
+    /** Dyed leather clothes; a {@code null} piece is not worn. Templates, cloned before use. */
+    public record Outfit(ItemStack chestplate, ItemStack leggings, ItemStack boots) { }
+
+    private static final Outfit NO_OUTFIT = new Outfit(null, null, null);
+
     private final ChristmasSeason plugin;
     private volatile Map<Kind, Look> looks = Map.of();
+    private volatile Outfit wichtelOutfit = NO_OUTFIT;
 
     public AppearanceManager(ChristmasSeason plugin) {
         this.plugin = plugin;
@@ -68,7 +80,43 @@ public class AppearanceManager {
         Map<Kind, Look> next = new java.util.EnumMap<>(Kind.class);
         for (Kind kind : Kind.values()) next.put(kind, read(kind));
         looks = next;
+        wichtelOutfit = readOutfit(plugin.getMobConfig().getConfigurationSection("wichtel.appearance.outfit"),
+                "wichtel.appearance.outfit");
         validateDecorationModels();
+    }
+
+    private Outfit readOutfit(ConfigurationSection sec, String path) {
+        if (sec == null) return NO_OUTFIT;
+        return new Outfit(
+                outfitPiece(sec, path, "chestplate", Material.LEATHER_CHESTPLATE, EquipmentSlotGroup.CHEST),
+                outfitPiece(sec, path, "leggings", Material.LEATHER_LEGGINGS, EquipmentSlotGroup.LEGS),
+                outfitPiece(sec, path, "boots", Material.LEATHER_BOOTS, EquipmentSlotGroup.FEET));
+    }
+
+    private ItemStack outfitPiece(ConfigurationSection sec, String path, String key, Material material, EquipmentSlotGroup slot) {
+        String value = sec.getString(key, "");
+        if (value == null || value.isBlank()) return null;
+        Color color = parseColor(value);
+        if (color == null) {
+            plugin.getLanguageManager().logWarning("log.config.invalid-outfit-color", "mobs.yml", path + "." + key, value);
+            return null;
+        }
+        ItemStack item = new ItemStack(material);
+        if (!(item.getItemMeta() instanceof LeatherArmorMeta meta)) return null;
+        meta.setColor(color);
+        // Clothes, not armor: a modifier replaces the default armor points of the piece
+        meta.addAttributeModifier(Attribute.ARMOR, new AttributeModifier(
+                new NamespacedKey(plugin, "outfit_" + key), 0, AttributeModifier.Operation.ADD_NUMBER, slot));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    /** @return the color for {@code #RRGGBB} or {@code RRGGBB}, or {@code null} */
+    static Color parseColor(String value) {
+        String v = value.trim();
+        if (v.startsWith("#")) v = v.substring(1);
+        if (!v.matches("[0-9a-fA-F]{6}")) return null;
+        return Color.fromRGB(Integer.parseInt(v, 16));
     }
 
     /** Warns about entries of {@code decoration.models} that would be ignored. */
@@ -180,14 +228,36 @@ public class AppearanceManager {
     // ------------------------------------------------------------ Wichtel
 
     /**
-     * Puts the Wichtel look on the head (or takes it off for the normal look). In {@code model}
-     * mode the zombie itself is invisible. Must run on the entity's thread.
+     * Puts the Wichtel look on the head and the outfit on the body (or takes them off for the
+     * normal look). In {@code model} mode the zombie itself is invisible and wears no outfit.
+     * Must run on the entity's thread.
      */
     public void applyWichtel(Zombie z) {
         Look look = look(Kind.WICHTEL);
+        boolean model = look.mode() == Mode.MODEL;
+        Outfit outfit = model ? NO_OUTFIT : wichtelOutfit;
         EntityEquipment eq = z.getEquipment();
         eq.setHelmetDropChance(0f);
+        eq.setChestplateDropChance(0f);
+        eq.setLeggingsDropChance(0f);
+        eq.setBootsDropChance(0f);
         eq.setHelmet(look.custom() ? look.item().clone() : null);
-        z.setInvisible(look.mode() == Mode.MODEL);
+        eq.setChestplate(copy(outfit.chestplate()));
+        eq.setLeggings(copy(outfit.leggings()));
+        eq.setBoots(copy(outfit.boots()));
+        z.setInvisible(model);
+    }
+
+    /** Takes off everything {@link #applyWichtel} puts on, e.g. while a Wichtel hides. */
+    public static void stripWichtel(Zombie z) {
+        EntityEquipment eq = z.getEquipment();
+        eq.setHelmet(null);
+        eq.setChestplate(null);
+        eq.setLeggings(null);
+        eq.setBoots(null);
+    }
+
+    private static ItemStack copy(ItemStack template) {
+        return template == null ? null : template.clone();
     }
 }
