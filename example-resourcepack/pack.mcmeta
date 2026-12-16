@@ -2,6 +2,15 @@
   "pack": {
     "description": "ChristmasSeason example looks",
     "min_format": 97,
-    "max_format": 97
+    "max_format": 104
+  },
+  "overlays": {
+    "entries": [
+      {
+        "directory": "ov_26_4",
+        "min_format": 104,
+        "max_format": 104
+      }
+    ]
   }
 }
